@@ -1,6 +1,13 @@
-\echo === REGLES RLS ===
-select tablename, policyname, cmd from pg_policies where schemaname = 'public' order by tablename, policyname;
-\echo === COLONNES MEMBERS ===
-select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'members' order by ordinal_position;
-\echo === COLONNES BOOKINGS ===
-select column_name, data_type from information_schema.columns where table_schema = 'public' and table_name = 'bookings' order by ordinal_position;
+-- ============================================================
+-- FLEXHIVE — Correctif horaire + vérification contraintes
+-- Les réservations existantes ont été créées avec un décalage
+-- d'une heure (heure locale enregistrée comme heure UTC).
+-- On les ramène à l'heure réelle.
+-- ============================================================
+
+update public.bookings
+  set starts_at = starts_at - interval '1 hour',
+      ends_at = ends_at - interval '1 hour';
+
+\echo === CONTRAINTES TABLE MEMBERS ===
+select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.members'::regclass;
