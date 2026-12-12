@@ -119,3 +119,5 @@ create policy portal_bookings_update
       where lower(email) = lower(public.current_user_email())
     )
   );
+
+-- (relance automatique)
