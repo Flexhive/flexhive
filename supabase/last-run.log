@@ -1,46 +1,12 @@
-=== REGLES RLS ===
- tablename |       policyname        |  cmd   
------------+-------------------------+--------
- bookings  | bookings_owner          | ALL
- bookings  | portal_bookings_insert  | INSERT
- bookings  | portal_bookings_select  | SELECT
- bookings  | portal_bookings_update  | UPDATE
- floors    | floors_owner            | ALL
- members   | members_owner           | ALL
- members   | portal_members_self     | SELECT
- plans     | plans_owner             | ALL
- plans     | portal_plans_member     | SELECT
- profiles  | profiles_self           | ALL
- resources | portal_resources_member | SELECT
- resources | resources_owner         | ALL
- spaces    | portal_spaces_member    | SELECT
- spaces    | spaces_owner            | ALL
-(14 rows)
-
-=== COLONNES MEMBERS ===
- column_name |        data_type         
--------------+--------------------------
- id          | uuid
- space_id    | uuid
- plan_id     | uuid
- email       | text
- full_name   | text
- status      | text
- created_at  | timestamp with time zone
-(7 rows)
-
-=== COLONNES BOOKINGS ===
- column_name |        data_type         
--------------+--------------------------
- id          | uuid
- space_id    | uuid
- resource_id | uuid
- member_id   | uuid
- starts_at   | timestamp with time zone
- ends_at     | timestamp with time zone
- status      | text
- note        | text
- created_at  | timestamp with time zone
-(9 rows)
+UPDATE 3
+=== CONTRAINTES TABLE MEMBERS ===
+          conname           |                                        pg_get_constraintdef                                        
+----------------------------+----------------------------------------------------------------------------------------------------
+ members_pkey               | PRIMARY KEY (id)
+ members_plan_id_fkey       | FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE SET NULL
+ members_space_id_email_key | UNIQUE (space_id, email)
+ members_space_id_fkey      | FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE
+ members_status_check       | CHECK ((status = ANY (ARRAY['invited'::text, 'active'::text, 'paused'::text, 'cancelled'::text])))
+(5 rows)
 
 exit_code=0
