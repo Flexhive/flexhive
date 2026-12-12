@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Flexhive Opérateur v2.1 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -35,6 +36,12 @@
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   @media (max-width:520px){ .grid2 { grid-template-columns:1fr; } }
   .empty { text-align:center; color:var(--muted); padding:24px 0; }
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .stat { text-align:center; padding:10px 6px; border:1px solid var(--line); border-radius:10px; background:var(--soft); }
+  .stat b { display:block; font-size:24px; }
+  .stat span { font-size:12px; color:var(--muted); }
+  .badge.ok { background:#ecfdf5; color:var(--ok); }
+  .badge.off { background:#f1f5f9; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -87,6 +94,13 @@
       </div>
 
       <div id="tab-bookings">
+        <div class="card">
+          <div class="stats">
+            <div class="stat"><b id="stToday">0</b><span>réservations aujourd'hui</span></div>
+            <div class="stat"><b id="stMembers">0</b><span>membres actifs</span></div>
+            <div class="stat"><b id="stResources">0</b><span>ressources</span></div>
+          </div>
+        </div>
         <div class="card">
           <h2>Nouvelle réservation</h2>
           <label>Membre</label><select id="bkMember"></select>
@@ -172,6 +186,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_QPOPnJO8U_ovu9PL4LGx7g_zTRaC-Ep";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let spaceId = null;
 let authMode = "signin";
+let plansCache = [];
 
 /* ---------------- AUTHENTIFICATION ---------------- */
 function toggleAuthMode() {
@@ -276,7 +291,8 @@ async function createBooking() {
   if (end <= start) return showMsg("bkMsg", "L'heure de fin doit être après l'heure de début.", true);
   const { error } = await sb.from("bookings").insert({
     space_id: spaceId, resource_id: resourceId, member_id: memberId,
-    starts_at: date + "T" + start + ":00", ends_at: date + "T" + end + ":00",
+    starts_at: new Date(date + "T" + start + ":00").toISOString(),
+    ends_at: new Date(date + "T" + end + ":00").toISOString(),
     status: "confirmed", note
   });
   if (error) {
@@ -285,13 +301,13 @@ async function createBooking() {
   }
   showMsg("bkMsg", "Réservation confirmée ✓", false);
   document.getElementById("bkNote").value = "";
-  loadBookings();
+  loadBookings(); updateStats();
 }
 
 async function cancelBooking(id) {
   if (!confirm("Annuler cette réservation ?")) return;
   await sb.from("bookings").update({ status: "cancelled" }).eq("id", id);
-  loadBookings();
+  loadBookings(); updateStats();
 }
 
 async function loadBookings() {
@@ -353,13 +369,42 @@ async function createMember() {
 }
 
 async function loadMembers() {
-  const { data } = await sb.from("members").select("id, full_name, email, status").eq("space_id", spaceId).order("full_name");
+  const { data } = await sb.from("members").select("id, full_name, email, status, plan_id").eq("space_id", spaceId).order("full_name");
   const sel = document.getElementById("bkMember");
   sel.innerHTML = '<option value="">— Aucun (visiteur) —</option>' +
     (data || []).filter(m => m.status === "active").map(m => `<option value="${m.id}">${m.full_name}</option>`).join("");
-  document.getElementById("memberList").innerHTML = (data || []).map(m => `
-    <div class="row"><div><b>${m.full_name}</b> <span class="badge">${m.status}</span><br/><span class="muted">${m.email}</span></div></div>`).join("")
-    || '<div class="empty">Aucun membre.</div>';
+  const planOptions = '<option value="">— Sans formule —</option>' +
+    plansCache.map(p => `<option value="${p.id}">${p.name} (${(p.price_cents / 100).toFixed(0)} €)</option>`).join("");
+  document.getElementById("memberList").innerHTML = (data || []).map(m => {
+    const statusBadge = m.status === "active"
+      ? '<span class="badge ok">actif</span>'
+      : '<span class="badge off">' + m.status + '</span>';
+    const statusBtn = m.status === "active"
+      ? `<button class="btn-small" onclick="setMemberStatus('${m.id}', 'paused')">Suspendre</button>`
+      : `<button class="btn-small" onclick="setMemberStatus('${m.id}', 'active')">Activer</button>`;
+    const planSelect = `<select style="max-width:170px;" onchange="setMemberPlan('${m.id}', this.value)">` +
+      planOptions.replace(`value="${m.plan_id || ""}"`, `value="${m.plan_id || ""}" selected`) + "</select>";
+    return `
+    <div class="row">
+      <div><b>${m.full_name}</b> ${statusBadge}<br/><span class="muted">${m.email}</span></div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        ${planSelect}
+        ${statusBtn}
+      </div>
+    </div>`;
+  }).join("") || '<div class="empty">Aucun membre.</div>';
+}
+
+async function setMemberStatus(id, status) {
+  const { error } = await sb.from("members").update({ status }).eq("id", id);
+  if (error) return showMsg("mbMsg", error.message, true);
+  loadMembers(); updateStats();
+}
+
+async function setMemberPlan(id, planId) {
+  const { error } = await sb.from("members").update({ plan_id: planId || null }).eq("id", id);
+  if (error) return showMsg("mbMsg", error.message, true);
+  showMsg("mbMsg", "Formule attribuée ✓", false);
 }
 
 /* ---------------- FORMULES ---------------- */
@@ -379,6 +424,7 @@ async function createPlan() {
 
 async function loadPlans() {
   const { data } = await sb.from("plans").select("id, name, price_cents, interval, booking_credits").eq("space_id", spaceId).order("price_cents");
+  plansCache = data || [];
   document.getElementById("planList").innerHTML = (data || []).map(p => `
     <div class="row"><div><b>${p.name}</b><br/>
     <span class="muted">${(p.price_cents / 100).toFixed(2)} € / ${p.interval === "month" ? "mois" : p.interval === "day" ? "jour" : p.interval}
@@ -386,8 +432,27 @@ async function loadPlans() {
     || '<div class="empty">Aucune formule.</div>';
 }
 
+/* ---------------- STATISTIQUES ---------------- */
+async function updateStats() {
+  const local = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const startToday = new Date(local(new Date()) + "T00:00:00").toISOString();
+  const endToday = new Date(local(new Date()) + "T23:59:59").toISOString();
+  const { count: todayCount } = await sb.from("bookings").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId).neq("status", "cancelled").gte("starts_at", startToday).lte("starts_at", endToday);
+  const { count: memberCount } = await sb.from("members").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId).eq("status", "active");
+  const { count: resourceCount } = await sb.from("resources").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId);
+  document.getElementById("stToday").textContent = todayCount ?? 0;
+  document.getElementById("stMembers").textContent = memberCount ?? 0;
+  document.getElementById("stResources").textContent = resourceCount ?? 0;
+}
+
 /* ---------------- UTILITAIRES ---------------- */
-async function refreshAll() { await Promise.all([loadResources(), loadMembers(), loadPlans(), loadBookings()]); }
+async function refreshAll() {
+  await loadPlans();
+  await Promise.all([loadResources(), loadMembers(), loadBookings(), updateStats()]);
+}
 function show(which) {
   document.getElementById("auth").classList.toggle("hidden", which !== "auth");
   document.getElementById("app").classList.toggle("hidden", which !== "app");
