@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Flexhive — Espace membre</title>
+<style>
+  :root { --ink:#292018; --muted:#8a7a68; --line:#eadfce; --soft:#fffaf0; --card:#ffffff; --brand:#d97706; --brand-soft:#fef3c7; --err:#dc2626; --ok:#059669; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--soft); line-height:1.5; }
+  .hidden { display:none !important; }
+  .wrap { max-width:560px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; } h2 { font-size:17px; margin-bottom:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 2px rgba(120,80,20,.05); }
+  .muted { color:var(--muted); font-size:13px; }
+  label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
+  input, select { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; background:#fff; }
+  input:focus, select:focus { outline:none; border-color:var(--brand); }
+  button { padding:11px 18px; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; }
+  .btn-primary { background:var(--brand); color:#fff; width:100%; margin-top:14px; }
+  .btn-small { background:var(--brand-soft); border:1px solid var(--line); font-size:13px; padding:7px 12px; color:var(--brand); }
+  .btn-danger { color:var(--err); background:#fff; border:1px solid #fecaca; font-size:13px; padding:6px 12px; }
+  .msg { margin-top:12px; font-size:14px; padding:10px 12px; border-radius:8px; display:none; }
+  .msg.ok { display:block; background:#ecfdf5; color:var(--ok); }
+  .msg.err { display:block; background:#fef2f2; color:var(--err); }
+  header { background:#fff; border-bottom:1px solid var(--line); }
+  header .wrap { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; }
+  .logo { font-weight:800; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; }
+  .tab { flex:1; padding:9px; border-radius:10px; border:1px solid var(--line); background:#fff; font-size:14px; }
+  .tab.active { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:11px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .row:last-child { border-bottom:none; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:520px){ .grid2 { grid-template-columns:1fr; } }
+  .empty { text-align:center; color:var(--muted); padding:22px 0; }
+  .hero { background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; border:none; }
+  .hero h1 { color:#fff; margin-bottom:4px; }
+  .hero p { color:#fff7e6; font-size:14px; }
+  .badge { font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:var(--brand-soft); color:#92400e; }
+</style>
+</head>
+<body>
+
+<!-- ================= ÉCRAN CONNEXION ================= -->
+<div id="auth" class="hidden">
+  <div class="wrap" style="max-width:420px; padding-top:40px;">
+    <div class="card">
+      <div class="logo">🐝 Flexhive</div>
+      <p class="muted" style="margin:6px 0 14px;">Espace membre</p>
+      <div class="tabs">
+        <button class="tab active" id="tabMagic" onclick="setAuthTab('magic')">✨ Lien magique</button>
+        <button class="tab" id="tabPassword" onclick="setAuthTab('password')">🔑 Mot de passe</button>
+      </div>
+
+      <div id="magicBox">
+        <p class="muted">Pas de mot de passe : recevez un lien de connexion par email.</p>
+        <label>Email</label>
+        <input id="magicEmail" type="email" placeholder="vous@exemple.com" />
+        <button class="btn-primary" onclick="sendMagicLink()">Recevoir mon lien</button>
+      </div>
+
+      <div id="passwordBox" class="hidden">
+        <h2 id="pwTitle">Connexion</h2>
+        <label>Email</label>
+        <input id="email" type="email" placeholder="vous@exemple.com" />
+        <label>Mot de passe</label>
+        <input id="password" type="password" placeholder="Votre mot de passe" />
+        <button class="btn-primary" onclick="submitPassword()">Connexion</button>
+        <p class="muted" style="margin-top:14px; text-align:center;">
+          <a href="#" onclick="togglePwMode();return false;" id="pwSwitch">Première visite ? Créez un compte</a>
+        </p>
+      </div>
+      <div id="authMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= PORTAIL MEMBRE ================= -->
+<div id="portal" class="hidden">
+  <header>
+    <div class="wrap">
+      <div class="logo">🐝 <span id="spaceName">…</span></div>
+      <button class="btn-small" onclick="logout()">Déconnexion</button>
+    </div>
+  </header>
+  <div class="wrap">
+    <div id="noAccess" class="card hidden">
+      <h2>Accès en attente 🐝</h2>
+      <p class="muted">Votre email n'est pas encore rattaché à un espace Flexhive, ou votre accès n'a pas encore été activé. Contactez l'opérateur de votre espace de coworking pour qu'il vous ajoute en tant que membre.</p>
+    </div>
+    <div id="mainUI" class="hidden">
+      <div class="card hero">
+        <h1 id="greeting">Bonjour 👋</h1>
+        <p id="heroSub">…</p>
+      </div>
+      <div class="card">
+        <h2>Ma formule</h2>
+        <div class="row"><div><b id="planName">—</b><br/><span class="muted" id="planDesc"></span></div></div>
+      </div>
+      <div class="card">
+        <h2>Nouvelle réservation</h2>
+        <label>Date</label><input id="bkDate" type="date" />
+        <label>Ressource</label><select id="bkResource"></select>
+        <div class="grid2">
+          <div><label>Début</label><input id="bkStart" type="time" value="09:00" /></div>
+          <div><label>Fin</label><input id="bkEnd" type="time" value="17:00" /></div>
+        </div>
+        <button class="btn-primary" onclick="createBooking()">Réserver</button>
+        <div id="bkMsg" class="msg"></div>
+      </div>
+      <div class="card">
+        <h2>Mes réservations à venir</h2>
+        <div id="bookingList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ============================================================
+// CONFIGURATION — les mêmes valeurs que l'application opérateur
+// ============================================================
+const SUPABASE_URL = "https://omrmdshufhkylgesmafn.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_QPOPnJO8U_ovu9PL4LGx7g_zTRaC-Ep";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let me = null; // ma fiche membre
+
+/* ---------------- CONNEXION ---------------- */
+function setAuthTab(tab) {
+  document.getElementById("tabMagic").classList.toggle("active", tab === "magic");
+  document.getElementById("tabPassword").classList.toggle("active", tab === "password");
+  document.getElementById("magicBox").classList.toggle("hidden", tab !== "magic");
+  document.getElementById("passwordBox").classList.toggle("hidden", tab !== "password");
+  hideMsg("authMsg");
+}
+
+async function sendMagicLink() {
+  const email = document.getElementById("magicEmail").value.trim();
+  if (!email) return showMsg("authMsg", "Entrez votre email.", true);
+  const { error } = await sb.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: window.location.origin + "/member.html" }
+  });
+  if (error) return showMsg("authMsg", error.message, true);
+  showMsg("authMsg", "Lien envoyé ! Vérifiez votre boîte mail et cliquez sur « Log in » pour entrer dans votre espace.", false);
+}
+
+let pwMode = "signin";
+function togglePwMode() {
+  pwMode = pwMode === "signin" ? "signup" : "signin";
+  document.getElementById("pwTitle").textContent = pwMode === "signin" ? "Connexion" : "Créer un compte";
+  document.querySelector("#passwordBox .btn-primary").textContent = pwMode === "signin" ? "Connexion" : "Créer mon compte";
+  document.getElementById("pwSwitch").textContent = pwMode === "signin" ? "Première visite ? Créez un compte" : "J'ai déjà un compte";
+  hideMsg("authMsg");
+}
+
+async function submitPassword() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  if (!email || password.length < 6) return showMsg("authMsg", "Email valide et mot de passe de 6 caractères minimum.", true);
+  if (pwMode === "signup") {
+    const { error } = await sb.auth.signUp({ email, password });
+    if (error) return showMsg("authMsg", error.message, true);
+    return showMsg("authMsg", "Compte créé ! Vérifiez votre boîte mail pour le lien de confirmation, puis connectez-vous.", false);
+  }
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return showMsg("authMsg", "Email ou mot de passe incorrect.", true);
+}
+
+async function logout() { await sb.auth.signOut(); location.reload(); }
+
+/* ---------------- DÉMARRAGE ---------------- */
+sb.auth.onAuthStateChange(async (event) => {
+  if (event === "SIGNED_IN") await startPortal();
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await startPortal(); else show("auth");
+})();
+
+async function startPortal() {
+  show("portal");
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: members } = await sb.from("members").select("*").limit(5);
+  me = (members || []).find(m => m.email.toLowerCase() === (user.email || "").toLowerCase());
+  if (!me || me.status !== "active") {
+    document.getElementById("noAccess").classList.remove("hidden");
+    return;
+  }
+  document.getElementById("mainUI").classList.remove("hidden");
+  const { data: space } = await sb.from("spaces").select("name").eq("id", me.space_id).single();
+  document.getElementById("spaceName").textContent = space ? space.name : "Flexhive";
+  const first = (me.full_name || "vous").split(" ")[0];
+  document.getElementById("greeting").textContent = "Bonjour " + first + " 👋";
+  document.getElementById("heroSub").textContent = "Votre espace : " + (space ? space.name : "") + " · Connecté avec " + user.email;
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  document.getElementById("bkDate").value = d.toISOString().slice(0, 10);
+  await Promise.all([loadResources(), loadPlan(), loadBookings()]);
+}
+
+/* ---------------- RÉSERVATIONS ---------------- */
+async function createBooking() {
+  const resourceId = document.getElementById("bkResource").value;
+  const date = document.getElementById("bkDate").value;
+  const start = document.getElementById("bkStart").value;
+  const end = document.getElementById("bkEnd").value;
+  if (!resourceId || !date || !start || !end) return showMsg("bkMsg", "Date, ressource et horaires sont obligatoires.", true);
+  if (end <= start) return showMsg("bkMsg", "L'heure de fin doit être après l'heure de début.", true);
+  const { error } = await sb.from("bookings").insert({
+    space_id: me.space_id, resource_id: resourceId, member_id: me.id,
+    starts_at: date + "T" + start + ":00", ends_at: date + "T" + end + ":00",
+    status: "confirmed"
+  });
+  if (error) {
+    if (error.code === "23P01") return showMsg("bkMsg", "Ce créneau est déjà réservé pour cette ressource. Choisissez un autre horaire.", true);
+    return showMsg("bkMsg", error.message, true);
+  }
+  showMsg("bkMsg", "Réservation confirmée ✓ À bientôt !", false);
+  loadBookings();
+}
+
+async function cancelBooking(id) {
+  if (!confirm("Annuler cette réservation ?")) return;
+  await sb.from("bookings").update({ status: "cancelled" }).eq("id", id);
+  loadBookings();
+}
+
+async function loadBookings() {
+  const now = new Date().toISOString();
+  const { data } = await sb.from("bookings")
+    .select("id, starts_at, ends_at, status, resource:resources(name, kind)")
+    .eq("member_id", me.id).neq("status", "cancelled").gte("ends_at", now)
+    .order("starts_at", { ascending: true });
+  const el = document.getElementById("bookingList");
+  if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucune réservation à venir. Réservez votre place !</div>'; return; }
+  const kindLabel = { desk: "Desk", room: "Salle", phone_booth: "Cabine" };
+  el.innerHTML = data.map(b => `
+    <div class="row">
+      <div>
+        <b>${b.resource.name}</b> <span class="badge">${kindLabel[b.resource.kind] || ""}</span><br/>
+        <span class="muted">${new Date(b.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
+        → ${new Date(b.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+      </div>
+      <button class="btn-danger" onclick="cancelBooking('${b.id}')">Annuler</button>
+    </div>`).join("");
+}
+
+/* ---------------- RESSOURCES & FORMULE ---------------- */
+async function loadResources() {
+  const { data } = await sb.from("resources").select("id, name, kind, capacity").eq("space_id", me.space_id).order("name");
+  const sel = document.getElementById("bkResource");
+  const kindLabel = { desk: "desk", room: "salle", phone_booth: "cabine" };
+  sel.innerHTML = (data || []).map(r =>
+    `<option value="${r.id}">${r.name} (${kindLabel[r.kind] || r.kind}, ${r.capacity}p)</option>`).join("");
+}
+
+async function loadPlan() {
+  const { data: plans } = await sb.from("plans").select("id, name, price_cents, interval, booking_credits").eq("space_id", me.space_id);
+  const plan = (plans || []).find(p => me.plan_id && p.id === me.plan_id);
+  if (plan) {
+    document.getElementById("planName").textContent = plan.name;
+    document.getElementById("planDesc").textContent =
+      (plan.price_cents / 100).toFixed(2) + " € / " + (plan.interval === "month" ? "mois" : plan.interval === "day" ? "jour" : plan.interval) +
+      (plan.booking_credits === 0 ? " · illimité" : " · " + plan.booking_credits + " crédits");
+  } else {
+    document.getElementById("planName").textContent = "À définir";
+    document.getElementById("planDesc").textContent = "Votre espace vous attribuera bientôt une formule.";
+  }
+}
+
+/* ---------------- UTILITAIRES ---------------- */
+function show(which) {
+  document.getElementById("auth").classList.toggle("hidden", which !== "auth");
+  document.getElementById("portal").classList.toggle("hidden", which !== "portal");
+}
+function showMsg(id, text, isError) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.remove("ok", "err");
+  el.classList.add(isError ? "err" : "ok");
+}
+function hideMsg(id) { document.getElementById(id).className = "msg"; }
+</script>
+</body>
+</html>
