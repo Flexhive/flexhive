@@ -1,0 +1,29 @@
+name: Supabase SQL runner
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/pending.sql']
+permissions:
+  contents: write
+jobs:
+  run-sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute pending.sql
+        run: |
+          if [ ! -f supabase/pending.sql ]; then echo "No pending SQL"; exit 0; fi
+          set +e
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/pending.sql > supabase/last-run.log 2>&1
+          echo "exit_code=$?" >> supabase/last-run.log
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Archive result
+        if: always()
+        run: |
+          git config user.name "flexhive-bot"
+          git config user.email "actions@github.com"
+          git mv supabase/pending.sql supabase/executed.sql 2>/dev/null || true
+          git add -A supabase/
+          git commit -m "Supabase SQL run result" || echo "nothing to commit"
+          git push || echo "nothing to push"
