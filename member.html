@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Flexhive Portail Membre v2.1 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -113,6 +114,10 @@
         <h2>Mes réservations à venir</h2>
         <div id="bookingList"></div>
       </div>
+      <div class="card">
+        <h2>Historique</h2>
+        <div id="pastList"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -196,9 +201,13 @@ async function startPortal() {
   const first = (me.full_name || "vous").split(" ")[0];
   document.getElementById("greeting").textContent = "Bonjour " + first + " 👋";
   document.getElementById("heroSub").textContent = "Votre espace : " + (space ? space.name : "") + " · Connecté avec " + user.email;
+  // Date : demain par défaut, impossible de réserver dans le passé
+  const localISO = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const now = new Date();
+  document.getElementById("bkDate").min = localISO(now);
   const d = new Date(); d.setDate(d.getDate() + 1);
-  document.getElementById("bkDate").value = d.toISOString().slice(0, 10);
-  await Promise.all([loadResources(), loadPlan(), loadBookings()]);
+  document.getElementById("bkDate").value = localISO(d);
+  await Promise.all([loadResources(), loadPlan(), loadBookings(), loadHistory()]);
 }
 
 /* ---------------- RÉSERVATIONS ---------------- */
@@ -211,7 +220,8 @@ async function createBooking() {
   if (end <= start) return showMsg("bkMsg", "L'heure de fin doit être après l'heure de début.", true);
   const { error } = await sb.from("bookings").insert({
     space_id: me.space_id, resource_id: resourceId, member_id: me.id,
-    starts_at: date + "T" + start + ":00", ends_at: date + "T" + end + ":00",
+    starts_at: new Date(date + "T" + start + ":00").toISOString(),
+    ends_at: new Date(date + "T" + end + ":00").toISOString(),
     status: "confirmed"
   });
   if (error) {
@@ -220,6 +230,25 @@ async function createBooking() {
   }
   showMsg("bkMsg", "Réservation confirmée ✓ À bientôt !", false);
   loadBookings();
+}
+
+async function loadHistory() {
+  const now = new Date().toISOString();
+  const { data } = await sb.from("bookings")
+    .select("id, starts_at, ends_at, status, resource:resources(name, kind)")
+    .eq("member_id", me.id).lt("ends_at", now)
+    .order("starts_at", { ascending: false }).limit(10);
+  const el = document.getElementById("pastList");
+  if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucun historique pour le moment.</div>'; return; }
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
+  el.innerHTML = data.map(b => `
+    <div class="row">
+      <div>
+        <b>${kindEmoji[b.resource.kind] || ""} ${b.resource.name}</b><br/>
+        <span class="muted">${new Date(b.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
+        → ${new Date(b.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
+      </div>
+    </div>`).join("");
 }
 
 async function cancelBooking(id) {
@@ -237,10 +266,11 @@ async function loadBookings() {
   const el = document.getElementById("bookingList");
   if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucune réservation à venir. Réservez votre place !</div>'; return; }
   const kindLabel = { desk: "Desk", room: "Salle", phone_booth: "Cabine" };
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
   el.innerHTML = data.map(b => `
     <div class="row">
       <div>
-        <b>${b.resource.name}</b> <span class="badge">${kindLabel[b.resource.kind] || ""}</span><br/>
+        <b>${kindEmoji[b.resource.kind] || ""} ${b.resource.name}</b> <span class="badge">${kindLabel[b.resource.kind] || ""}</span><br/>
         <span class="muted">${new Date(b.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
         → ${new Date(b.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
       </div>
@@ -253,8 +283,9 @@ async function loadResources() {
   const { data } = await sb.from("resources").select("id, name, kind, capacity").eq("space_id", me.space_id).order("name");
   const sel = document.getElementById("bkResource");
   const kindLabel = { desk: "desk", room: "salle", phone_booth: "cabine" };
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
   sel.innerHTML = (data || []).map(r =>
-    `<option value="${r.id}">${r.name} (${kindLabel[r.kind] || r.kind}, ${r.capacity}p)</option>`).join("");
+    `<option value="${r.id}">${kindEmoji[r.kind] || ""} ${r.name} (${kindLabel[r.kind] || r.kind}, ${r.capacity}p)</option>`).join("");
 }
 
 async function loadPlan() {
