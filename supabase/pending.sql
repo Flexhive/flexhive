@@ -120,4 +120,4 @@ create policy portal_bookings_update
     )
   );
 
--- exécution après ajout du secret
+-- exécution avec secret configuré
