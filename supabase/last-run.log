@@ -1,3 +1,24 @@
-psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
-	Is the server running locally and accepting connections on that socket?
-exit_code=2
+CREATE FUNCTION
+GRANT
+psql:supabase/pending.sql:24: NOTICE:  policy "portal_members_self" for relation "public.members" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:32: NOTICE:  policy "portal_spaces_member" for relation "public.spaces" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:47: NOTICE:  policy "portal_resources_member" for relation "public.resources" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:62: NOTICE:  policy "portal_plans_member" for relation "public.plans" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:77: NOTICE:  policy "portal_bookings_select" for relation "public.bookings" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:91: NOTICE:  policy "portal_bookings_insert" for relation "public.bookings" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+psql:supabase/pending.sql:105: NOTICE:  policy "portal_bookings_update" for relation "public.bookings" does not exist, skipping
+DROP POLICY
+CREATE POLICY
+exit_code=0
