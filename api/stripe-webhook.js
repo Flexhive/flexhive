@@ -1,4 +1,5 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
+// v1.1 — activation des variables d'environnement
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
