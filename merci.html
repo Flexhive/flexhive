@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Flexhive Merci v1.0 -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Flexhive — Merci pour votre paiement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink:#1f1710; --muted:#94826d; --line:#f0e4d0; --cream:#fff9ef; --honey-3:#b45309;
+    --grad:linear-gradient(135deg,#fbbf24,#f59e0b 45%,#ea580c);
+    --shadow-md:0 14px 34px rgba(31,23,16,0.10);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:"Outfit", system-ui, sans-serif; color:var(--ink); background:var(--cream); line-height:1.65; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; -webkit-font-smoothing:antialiased; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:24px; padding:40px 28px; max-width:460px; width:100%; text-align:center; box-shadow:var(--shadow-md); }
+  .check { width:74px; height:74px; border-radius:50%; background:var(--grad); display:grid; place-items:center; margin:0 auto 20px; font-size:34px; box-shadow:0 14px 30px rgba(245,158,11,0.4); }
+  h1 { font-size:26px; font-weight:800; margin-bottom:10px; letter-spacing:-0.02em; }
+  p { color:var(--muted); font-size:15.5px; margin-bottom:12px; font-weight:500; }
+  .steps { text-align:left; background:var(--cream); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:18px 0; font-size:14px; color:var(--ink); }
+  .steps div { padding:5px 0; }
+  .steps b { color:var(--honey-3); }
+  .btn { display:block; text-align:center; background:var(--grad); color:#fff; font-weight:700; font-size:16px; padding:14px; border-radius:13px; text-decoration:none; box-shadow:0 10px 22px rgba(245,158,11,0.35); }
+  .link { display:block; margin-top:16px; font-size:14px; color:var(--muted); text-decoration:none; font-weight:500; }
+  .bee { font-size:13px; margin-top:26px; color:var(--muted); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="check">✓</div>
+    <h1>Merci pour votre paiement !</h1>
+    <p>Votre paiement a bien été reçu. Un reçu vous a été envoyé par email.</p>
+    <div class="steps">
+      <div><b>1.</b> Votre espace est notifié de votre paiement.</div>
+      <div><b>2.</b> Votre formule est activée par l'équipe (sous 24 h ouvrées).</div>
+      <div><b>3.</b> Vous profitez pleinement de votre espace. 🐝</div>
+    </div>
+    <a class="btn" href="/member.html">Accéder à mon espace membre</a>
+    <a class="link" href="/">← Retour à l'accueil Flexhive</a>
+    <div class="bee">🐝 Flexhive — Le logiciel des espaces de coworking</div>
+  </div>
+</body>
+</html>
