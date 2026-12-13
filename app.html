@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Opérateur v2.1 -->
+<!-- Flexhive Opérateur v2.2 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -397,7 +397,7 @@ async function createMember() {
 }
 
 async function loadMembers() {
-  const { data } = await sb.from("members").select("id, full_name, email, status, plan_id").eq("space_id", spaceId).order("full_name");
+  const { data } = await sb.from("members").select("id, full_name, email, status, plan_id, credits_remaining").eq("space_id", spaceId).order("full_name");
   const sel = document.getElementById("bkMember");
   sel.innerHTML = '<option value="">— Aucun (visiteur) —</option>' +
     (data || []).filter(m => m.status === "active").map(m => `<option value="${m.id}">${m.full_name}</option>`).join("");
@@ -412,10 +412,16 @@ async function loadMembers() {
       : `<button class="btn-small" onclick="setMemberStatus('${m.id}', 'active')">Activer</button>`;
     const planSelect = `<select style="max-width:170px;" onchange="setMemberPlan('${m.id}', this.value)">` +
       planOptions.replace(`value="${m.plan_id || ""}"`, `value="${m.plan_id || ""}" selected`) + "</select>";
+    const plan = plansCache.find(p => p.id === m.plan_id);
+    const credits = m.credits_remaining || 0;
+    const creditsEl = plan && plan.booking_credits > 0
+      ? `<span class="badge">${credits} crédit${credits > 1 ? "s" : ""}</span><button class="btn-small" onclick="setMemberCredits('${m.id}', ${credits})">Ajuster</button>`
+      : "";
     return `
     <div class="row">
       <div><b>${m.full_name}</b> ${statusBadge}<br/><span class="muted">${m.email}</span></div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        ${creditsEl}
         ${planSelect}
         ${statusBtn}
       </div>
@@ -430,9 +436,24 @@ async function setMemberStatus(id, status) {
 }
 
 async function setMemberPlan(id, planId) {
-  const { error } = await sb.from("members").update({ plan_id: planId || null }).eq("id", id);
+  const plan = plansCache.find(p => p.id === planId);
+  const patch = { plan_id: planId || null };
+  if (plan && plan.booking_credits > 0) patch.credits_remaining = plan.booking_credits;
+  const { error } = await sb.from("members").update(patch).eq("id", id);
   if (error) return showMsg("mbMsg", error.message, true);
-  showMsg("mbMsg", "Formule attribuée ✓", false);
+  showMsg("mbMsg", "Formule attribuée ✓" + (patch.credits_remaining !== undefined ? " · " + patch.credits_remaining + " crédit(s) alloué(s)" : ""), false);
+  loadMembers();
+}
+
+async function setMemberCredits(id, current) {
+  const v = prompt("Crédits restants pour ce membre :", String(current));
+  if (v === null) return;
+  const n = parseInt(v, 10);
+  if (isNaN(n) || n < 0) return showMsg("mbMsg", "Entrez un nombre entier positif (ex. 4).", true);
+  const { error } = await sb.from("members").update({ credits_remaining: n }).eq("id", id);
+  if (error) return showMsg("mbMsg", error.message, true);
+  showMsg("mbMsg", "Solde de crédits mis à jour ✓", false);
+  loadMembers();
 }
 
 /* ---------------- FORMULES ---------------- */
