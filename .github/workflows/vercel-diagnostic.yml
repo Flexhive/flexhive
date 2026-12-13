@@ -9,16 +9,130 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Check live operator app
+      - name: Migration P1 ressources + credits horaires
         env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== LIVE /app.html ==="
-            curl -s -m 30 -o /tmp/app.html -w "HTTP %{http_code}\n" https://flexhive.io/app.html
-            echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app.html | head -1)"
-            echo "setMemberCredits present: $(grep -c 'setMemberCredits' /tmp/app.html)"
-            echo "credits_remaining dans select: $(grep -c 'credits_remaining' /tmp/app.html)"
-          } > /tmp/diagnostic.log 2>&1 || true
-          BODY=$(jq -Rs '{body: .}' /tmp/diagnostic.log 2>/dev/null || echo '{"body":"log indisponible"}')
+            echo "=== MIGRATION P1: kinds + credits_per_hour ==="
+            psql "$SUPABASE_DB_URL" <<'EOSQL' 2>&1
+          -- P1 : nouveaux kinds de ressources + tarification horaire en credits
+          do $fn$
+          declare c record;
+          begin
+            for c in select conname from pg_constraint
+              where conrelid = 'public.resources'::regclass and contype = 'c'
+                and pg_get_constraintdef(oid) ilike '%kind%'
+            loop
+              execute format('alter table public.resources drop constraint if exists %I', c.conname);
+              raise notice 'contrainte % supprimee', c.conname;
+            end loop;
+          end
+          $fn$;
+          
+          alter table public.resources add column if not exists credits_per_hour integer not null default 0;
+          
+          create or replace function public.booking_credit_trigger() returns trigger as $fn$
+          declare
+            v_plan_credits integer;
+            v_member_credits integer;
+            v_rate integer;
+            v_hours integer;
+            v_cost integer;
+          begin
+            if TG_OP = 'INSERT' then
+              if NEW.status = 'confirmed' then
+                select p.booking_credits into v_plan_credits
+                  from public.members m join public.plans p on p.id = m.plan_id
+                  where m.id = NEW.member_id;
+                if coalesce(v_plan_credits, 0) > 0 then
+                  select credits_remaining into v_member_credits from public.members where id = NEW.member_id;
+                  select credits_per_hour into v_rate from public.resources where id = NEW.resource_id;
+                  v_hours := ceil(extract(epoch from (NEW.ends_at - NEW.starts_at)) / 3600.0);
+                  v_cost := case when coalesce(v_rate, 0) > 0 then v_hours * v_rate else 1 end;
+                  if coalesce(v_member_credits, 0) < v_cost then
+                    raise exception 'Crédits insuffisants : % requis, % disponible(s) — rachetez une passe pour réserver.', v_cost, coalesce(v_member_credits, 0);
+                  end if;
+                  update public.members set credits_remaining = credits_remaining - v_cost where id = NEW.member_id;
+                  NEW.credits_charged := v_cost;
+                end if;
+              end if;
+              return NEW;
+            elsif TG_OP = 'UPDATE' then
+              if OLD.status = 'confirmed' and NEW.status = 'cancelled' and coalesce(OLD.credits_charged, 0) > 0 then
+                update public.members set credits_remaining = credits_remaining + OLD.credits_charged where id = NEW.member_id;
+                NEW.credits_charged := 0;
+              end if;
+              return NEW;
+            end if;
+            return NEW;
+          end;
+          $fn$ language plpgsql security definer set search_path = public;
+          
+          drop trigger if exists bookings_credit on public.bookings;
+          create trigger bookings_credit
+            before insert or update of status on public.bookings
+            for each row execute function public.booking_credit_trigger();
+          
+          do $fn$
+          declare
+            v_member uuid; v_space uuid; v_res uuid;
+            v_before integer; v_after integer; v_booking uuid;
+          begin
+            select id, credits_remaining, space_id into v_member, v_before, v_space from public.members where email ilike 'flexhive-cowork.diving479%';
+            raise notice 'TEST credits avant = %', v_before;
+            select id into v_res from public.resources where space_id = v_space order by id limit 1;
+            update public.resources set credits_per_hour = 2 where id = v_res;
+          
+            begin
+              insert into public.bookings (space_id, resource_id, member_id, starts_at, ends_at, status)
+                values (v_space, v_res, v_member, now() + interval '3 days', now() + interval '3 days 90 minutes', 'confirmed')
+                returning id into v_booking;
+              select credits_remaining into v_after from public.members where id = v_member;
+              if v_after = v_before - 4 then raise notice 'TEST 1 OK : 1h30 a 2 credits/h -> -4 (credits %)', v_after;
+              else raise notice 'TEST 1 ECHEC : credits % (attendu %)', v_after, v_before - 4; end if;
+            exception when others then raise notice 'TEST 1 ERREUR : %', sqlerrm;
+            end;
+          
+            if v_booking is not null then
+              update public.bookings set status = 'cancelled' where id = v_booking;
+              select credits_remaining into v_after from public.members where id = v_member;
+              if v_after = v_before then raise notice 'TEST 2 OK : annulation -> credits % restaures', v_after;
+              else raise notice 'TEST 2 ECHEC : credits % (attendu %)', v_after, v_before; end if;
+              delete from public.bookings where id = v_booking;
+            end if;
+          
+            update public.members set credits_remaining = 1 where id = v_member;
+            begin
+              insert into public.bookings (space_id, resource_id, member_id, starts_at, ends_at, status)
+                values (v_space, v_res, v_member, now() + interval '4 days', now() + interval '4 days 90 minutes', 'confirmed')
+                returning id into v_booking;
+              raise notice 'TEST 3 ECHEC : reservation acceptee a 1 credit !';
+              delete from public.bookings where id = v_booking;
+            exception when others then raise notice 'TEST 3 OK : refuse : %', sqlerrm;
+            end;
+          
+            update public.resources set credits_per_hour = 0 where id = v_res;
+            begin
+              insert into public.bookings (space_id, resource_id, member_id, starts_at, ends_at, status)
+                values (v_space, v_res, v_member, now() + interval '5 days', now() + interval '5 days 8 hours', 'confirmed')
+                returning id into v_booking;
+              select credits_remaining into v_after from public.members where id = v_member;
+              if v_after = 0 then raise notice 'TEST 4 OK : ressource standard -> -1 (credits %)', v_after;
+              else raise notice 'TEST 4 ECHEC : credits % (attendu 0)', v_after; end if;
+            exception when others then raise notice 'TEST 4 ERREUR : %', sqlerrm;
+            end;
+            if v_booking is not null then delete from public.bookings where id = v_booking; end if;
+          
+            update public.members set credits_remaining = v_before where id = v_member;
+            raise notice 'TEST : credits restaures a %', v_before;
+          end
+          $fn$;
+          EOSQL
+            echo "=== VERIFICATION ==="
+            psql "$SUPABASE_DB_URL" -c "select column_name, data_type from information_schema.columns where table_name = 'resources' and column_name = 'credits_per_hour';" 2>&1
+            psql "$SUPABASE_DB_URL" -c "select email, credits_remaining from members order by email;" 2>&1
+          } > /tmp/migration.log || true
+          BODY=$(jq -Rs '{body: .}' /tmp/migration.log 2>/dev/null || echo '{"body":"log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
