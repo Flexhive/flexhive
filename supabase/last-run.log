@@ -1,3 +1,18 @@
+                  id                  |        name        
+--------------------------------------+--------------------
+ 31400247-b0d4-4297-a82a-96e367fdd0a4 | Day Pass
+ b22401dc-f479-49a1-aeb1-e9652ba9bcfa | Full Time illimité
+ bef5c57d-2962-4779-b2d0-2f7051b0eb4f | Hot Desk 10 jours
+(3 rows)
+
+                 email                  | plan_id | status  
+----------------------------------------+---------+---------
+ flexhive-cowork.diving479@passmail.net |         | active
+ lucas@exemple.com                      |         | active
+ maria@exemple.com                      |         | active
+ sofia@exemple.com                      |         | invited
+(4 rows)
+
 exit_code=0
 
 === WEBHOOK DIAGNOSTIC ===
