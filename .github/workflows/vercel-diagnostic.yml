@@ -1,0 +1,35 @@
+name: Vercel diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['diagnostics/vercel.txt']
+permissions:
+  issues: write
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query Vercel API and publish to journal issue
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REPORT=/tmp/report.txt
+          echo "=== VERCEL DIAGNOSTIC ===" > $REPORT
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN absent des secrets GitHub" >> $REPORT
+          else
+            AUTH="Authorization: Bearer $VERCEL_TOKEN"
+            PROJECTS_JSON=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects?limit=100")
+            echo "--- Projets du compte (nom, id) ---" >> $REPORT
+            echo "$PROJECTS_JSON" | jq -r '.projects[]? | [.name, .id] | @tsv' | head -n 5 >> $REPORT
+            PID=$(echo "$PROJECTS_JSON" | jq -r '([.projects[]? | select((.name | ascii_downcase) | contains("flexhive"))] | first | .id) // empty')
+            if [ -n "$PID" ]; then
+              echo "--- Variables du projet (nom, environnements, type) ---" >> $REPORT
+              curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | [.key, ((.target // []) | join(",")), .type] | @tsv' >> $REPORT
+            else
+              echo "Projet flexhive introuvable sur ce compte Vercel" >> $REPORT
+            fi
+          fi
+          BODY=$(jq -Rs '{body: .}' $REPORT)
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY"
