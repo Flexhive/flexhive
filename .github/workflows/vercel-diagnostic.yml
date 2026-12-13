@@ -13,6 +13,7 @@ jobs:
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           echo "=== MIGRATION MODULE FACTURES ===" > /tmp/out.log
           psql "$DB_URL" <<'EOSQL' >> /tmp/out.log 2>&1
@@ -57,5 +58,7 @@ jobs:
           echo "tab factures: $(grep -c 'tab-invoices' /tmp/app.html)" >> /tmp/out.log 2>&1
           echo "=== LIVE /api/stripe-webhook ===" >> /tmp/out.log
           curl -s -m 20 -X POST "https://flexhive.io/api/stripe-webhook" -o /dev/null -w "HTTP %{http_code} (400 attendu)\n" >> /tmp/out.log 2>&1
+          echo "=== VERCEL DEPLOIEMENTS (6 derniers) ===" >> /tmp/out.log
+          curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=6" | jq -r '.deployments[] | [.created, .state, (.meta.githubCommitMessage // "-")] | @tsv' >> /tmp/out.log 2>&1
           BODY=$(jq -n --rawfile b /tmp/out.log '{body: $b}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
