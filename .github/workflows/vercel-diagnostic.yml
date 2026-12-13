@@ -9,24 +9,16 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Check live legal pages
+      - name: Check live operator app
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== LIVE /mentions-legales.html ==="
-            curl -s -m 30 -o /tmp/ml.html -w "HTTP %{http_code}\n" https://flexhive.io/mentions-legales.html
-            echo "taille: $(wc -c < /tmp/ml.html) octets"
-            echo "SIREN present: $(grep -c '504 586 249' /tmp/ml.html)"
-            echo "hebergeur Vercel present: $(grep -c 'Vercel Inc' /tmp/ml.html)"
-            echo "=== LIVE /cgv.html ==="
-            curl -s -m 30 -o /tmp/cgv.html -w "HTTP %{http_code}\n" https://flexhive.io/cgv.html
-            echo "taille: $(wc -c < /tmp/cgv.html) octets"
-            echo "franchise TVA presente: $(grep -c '293 B' /tmp/cgv.html)"
-            echo "tarifs presents: $(grep -c '29 €' /tmp/cgv.html)"
-            echo "=== LIVE / footer vitrine ==="
-            curl -s -m 30 https://flexhive.io/ -o /tmp/idx.html
-            echo "liens legaux dans footer: $(grep -c 'mentions-legales.html' /tmp/idx.html)"
+            echo "=== LIVE /app.html ==="
+            curl -s -m 30 -o /tmp/app.html -w "HTTP %{http_code}\n" https://flexhive.io/app.html
+            echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app.html | head -1)"
+            echo "setMemberCredits present: $(grep -c 'setMemberCredits' /tmp/app.html)"
+            echo "credits_remaining dans select: $(grep -c 'credits_remaining' /tmp/app.html)"
           } > /tmp/diagnostic.log 2>&1 || true
           BODY=$(jq -Rs '{body: .}' /tmp/diagnostic.log 2>/dev/null || echo '{"body":"log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
