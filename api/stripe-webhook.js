@@ -1,11 +1,12 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
-// v1.3 — identification de la formule via le lien de paiement
-// (les métadonnées d'un payment link ne sont PAS copiées sur la session
-//  de checkout : on identifie donc la formule via l'ID du lien utilisé.)
+// v1.4 — identification de la formule via le lien de paiement + mode diagnostic GET
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
 //   - SUPABASE_SERVICE_ROLE_KEY  : clé service_role (Supabase → Settings → API)
+// Diagnostic temporaire (à retirer avant le mode live) :
+//   GET /api/stripe-webhook?debug=1                     → état des variables
+//   GET /api/stripe-webhook?debug=1&plan=X&email=Y       → rejoue l'attribution en direct
 
 export const config = { runtime: 'edge' };
 
@@ -36,8 +37,6 @@ function safeEqual(a, b) {
 
 async function handleCheckout(session, serviceKey) {
   const email = (session.customer_details && session.customer_details.email) || session.customer_email;
-  // La formule vient soit des métadonnées de la session (si un jour elles y sont),
-  // soit de l'identification du lien de paiement utilisé.
   const planName = (session.metadata && session.metadata.plan_name)
     || MEMBER_PAYMENT_LINKS[session.payment_link];
   if (!email) return { skipped: 'email du client manquant' };
@@ -55,8 +54,12 @@ async function handleCheckout(session, serviceKey) {
     SUPABASE_URL + '/rest/v1/plans?select=id&name=eq.' + encodeURIComponent(planName),
     { headers }
   );
-  const plans = await planRes.json();
-  if (!plans || plans.length === 0) return { skipped: 'formule introuvable : ' + planName };
+  const planText = await planRes.text();
+  let plans = null;
+  try { plans = JSON.parse(planText); } catch (e) { plans = null; }
+  if (!Array.isArray(plans) || plans.length === 0) {
+    return { skipped: 'formule introuvable', plan_http: planRes.status, plan_reponse: planText.slice(0, 200) };
+  }
 
   // 2. Attribuer la formule au membre correspondant à l'email
   const patchRes = await fetch(
@@ -67,10 +70,43 @@ async function handleCheckout(session, serviceKey) {
       body: JSON.stringify({ plan_id: plans[0].id })
     }
   );
-  return { ok: patchRes.ok, status: patchRes.status, email: email, formule: planName };
+  const patchText = await patchRes.text();
+  return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, patch_reponse: patchText.slice(0, 200) };
+}
+
+function debugInfo() {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return {
+    webhook_secret: secret ? (secret.length + ' caracteres') : 'ABSENT',
+    service_key: serviceKey ? (serviceKey.length + ' caracteres, prefixe ' + serviceKey.slice(0, 3)) : 'ABSENT'
+  };
 }
 
 export default async function handler(req) {
+  const url = new URL(req.url);
+
+  // Mode diagnostic (temporaire) : GET ?debug=1
+  if (req.method === 'GET') {
+    if (url.searchParams.get('debug') !== '1') {
+      return new Response('Method not allowed', { status: 405 });
+    }
+    const info = debugInfo();
+    const plan = url.searchParams.get('plan');
+    const email = url.searchParams.get('email');
+    if (plan && email) {
+      try {
+        info.attribution = await handleCheckout(
+          { metadata: { plan_name: plan }, payment_link: null, customer_details: { email: email }, customer_email: null },
+          process.env.SUPABASE_SERVICE_ROLE_KEY
+        );
+      } catch (e) {
+        info.attribution = { erreur: String(e) };
+      }
+    }
+    return new Response(JSON.stringify(info), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
   const raw = await req.text();
@@ -100,8 +136,6 @@ export default async function handler(req) {
       result = await handleCheckout(event.data.object, process.env.SUPABASE_SERVICE_ROLE_KEY);
     }
   } catch (e) {
-    // On renvoie 200 pour ne pas faire rejouer un événement déjà traité ;
-    // les erreurs métier sont renvoyées dans le corps pour le diagnostic.
     result = { received: true, handled: false, error: String(e) };
   }
   return new Response(JSON.stringify(result), {
