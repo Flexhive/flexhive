@@ -1,13 +1,16 @@
 -- ============================================================
--- FLEXHIVE — Correctif horaire + vérification contraintes
--- Les réservations existantes ont été créées avec un décalage
--- d'une heure (heure locale enregistrée comme heure UTC).
--- On les ramène à l'heure réelle.
+-- FLEXHIVE — Module 3 : liens de paiement Stripe
+-- Ajoute la colonne du lien de paiement aux formules et
+-- associe chaque formule à son lien Stripe (mode test).
 -- ============================================================
 
-update public.bookings
-  set starts_at = starts_at - interval '1 hour',
-      ends_at = ends_at - interval '1 hour';
+alter table public.plans add column if not exists stripe_link text;
 
-\echo === CONTRAINTES TABLE MEMBERS ===
-select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.members'::regclass;
+update public.plans set stripe_link = 'https://buy.stripe.com/test_28E3co6Q2aBTdSo1H3ebu00'
+  where name = 'Hot Desk 10 jours';
+
+update public.plans set stripe_link = 'https://buy.stripe.com/test_dRm7sEdeq11j29GbhDebu01'
+  where name = 'Full Time illimité';
+
+update public.plans set stripe_link = 'https://buy.stripe.com/test_aFafZacam11j4hO1H3ebu02'
+  where name = 'Day Pass';
