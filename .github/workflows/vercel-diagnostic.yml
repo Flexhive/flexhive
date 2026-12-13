@@ -9,15 +9,16 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Check deployments and members credits
+      - name: Check trigger credits and members
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== VERCEL: derniers deploiements ==="
-            curl -s -m 30 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=5" | jq -r '.deployments[] | [.createdAt, .state, (.meta.githubCommitMessage // "-")] | @tsv' 2>&1
+            echo "=== SUPABASE: trigger bookings_credit ==="
+            psql "$SUPABASE_DB_URL" -c "select tgname, tgenabled from pg_trigger where tgname = 'bookings_credit';" 2>&1
+            echo "=== SUPABASE: colonne credits_charged ==="
+            psql "$SUPABASE_DB_URL" -c "select column_name, data_type from information_schema.columns where table_name = 'bookings' and column_name = 'credits_charged';" 2>&1
             echo "=== SUPABASE: membres (formule + credits) ==="
             psql "$SUPABASE_DB_URL" -c "select email, plan_id, credits_remaining, status from members order by email;" 2>&1
           } > /tmp/diagnostic.log || true
