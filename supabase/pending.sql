@@ -1,1 +1,1 @@
--- Diagnostic 8 : lecture complète via le journal
+-- Confirmation finale : STRIPE_WEBHOOK_SECRET absent de Vercel
