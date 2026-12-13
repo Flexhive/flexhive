@@ -1,1 +1,1 @@
--- Deuxième diagnostic après redéploiement
+-- Troisième diagnostic : après déploiement terminé
