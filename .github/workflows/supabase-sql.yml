@@ -18,6 +18,19 @@ jobs:
           echo "exit_code=$?" >> supabase/last-run.log
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      - name: Webhook diagnostic
+        if: always()
+        run: |
+          {
+            echo ""
+            echo "=== WEBHOOK DIAGNOSTIC ==="
+            echo "--- GET /api/stripe-webhook (attendu: 405 si déployé) ---"
+            curl -s -m 20 -o /tmp/get.txt -w "HTTP %{http_code}\n" https://flexhive.io/api/stripe-webhook || echo "curl failed"
+            head -c 300 /tmp/get.txt 2>/dev/null; echo ""
+            echo "--- POST sans signature (400 = secret configuré, 500 = non configuré) ---"
+            curl -s -m 20 -o /tmp/post.txt -w "HTTP %{http_code}\n" -X POST https://flexhive.io/api/stripe-webhook -H "content-type: application/json" -d '{"diagnostic":true}' || echo "curl failed"
+            head -c 300 /tmp/post.txt 2>/dev/null; echo ""
+          } >> supabase/last-run.log
       - name: Archive result
         if: always()
         run: |
