@@ -1,5 +1,7 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
-// v1.2 — redéploiement après configuration des variables Vercel
+// v1.3 — identification de la formule via le lien de paiement
+// (les métadonnées d'un payment link ne sont PAS copiées sur la session
+//  de checkout : on identifie donc la formule via l'ID du lien utilisé.)
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
@@ -8,6 +10,13 @@
 export const config = { runtime: 'edge' };
 
 const SUPABASE_URL = 'https://omrmdshufhkylgesmafn.supabase.co';
+
+// Lien de paiement membre → nom exact de la formule dans la table plans
+const MEMBER_PAYMENT_LINKS = {
+  'plink_1Um9c446tjBCF9sN05LJRwLZ': 'Hot Desk 10 jours',
+  'plink_1Um9c646tjBCF9sNNIfAXYbS': 'Full Time illimité',
+  'plink_1Um9c746tjBCF9sNKBsN5Ln0': 'Day Pass'
+};
 
 async function hmacHex(payload, secret) {
   const enc = new TextEncoder();
@@ -27,8 +36,12 @@ function safeEqual(a, b) {
 
 async function handleCheckout(session, serviceKey) {
   const email = (session.customer_details && session.customer_details.email) || session.customer_email;
-  const planName = session.metadata && session.metadata.plan_name;
-  if (!email || !planName) return { skipped: 'email ou métadonnée plan_name manquant' };
+  // La formule vient soit des métadonnées de la session (si un jour elles y sont),
+  // soit de l'identification du lien de paiement utilisé.
+  const planName = (session.metadata && session.metadata.plan_name)
+    || MEMBER_PAYMENT_LINKS[session.payment_link];
+  if (!email) return { skipped: 'email du client manquant' };
+  if (!planName) return { skipped: 'lien de paiement inconnu ou formule SaaS (pas un membre)' };
   if (!serviceKey) return { error: 'SUPABASE_SERVICE_ROLE_KEY non configurée' };
 
   const headers = {
@@ -87,7 +100,7 @@ export default async function handler(req) {
       result = await handleCheckout(event.data.object, process.env.SUPABASE_SERVICE_ROLE_KEY);
     }
   } catch (e) {
-    // On renvoie 200 pour ne pas faire rejeuer un événement déjà traité ;
+    // On renvoie 200 pour ne pas faire rejouer un événement déjà traité ;
     // les erreurs métier sont renvoyées dans le corps pour le diagnostic.
     result = { received: true, handled: false, error: String(e) };
   }
