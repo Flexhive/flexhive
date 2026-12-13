@@ -1,1 +1,1 @@
--- Diagnostic 6 : vérifier le webhook v1.3 après déploiement
+-- Diagnostic 7 : webhook v1.3 déployé ?
