@@ -1,10 +1,12 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
+// v1.7 — factures : enregistre chaque paiement membre dans la table payments
 // v1.6 — crédits : les passes (à la journée) s'empilent, les abonnements redéfinissent l'allocation
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
 //   - SUPABASE_SERVICE_ROLE_KEY  : clé service_role (Supabase → Settings → API)
-// Note : le rôle service_role doit avoir GRANT SELECT ON plans et GRANT SELECT, UPDATE ON members.
+// Note : le rôle service_role doit avoir GRANT SELECT ON plans, GRANT SELECT, UPDATE ON members
+//       et GRANT SELECT, INSERT ON payments.
 
 export const config = { runtime: 'edge' };
 
@@ -60,9 +62,9 @@ async function handleCheckout(session, serviceKey) {
   }
   const plan = plans[0];
 
-  // 2. Lire le membre pour connaître ses crédits actuels
+  // 2. Lire le membre pour connaître ses crédits actuels et son espace
   const memRes = await fetch(
-    SUPABASE_URL + '/rest/v1/members?select=id,credits_remaining&email=ilike.' + encodeURIComponent(email),
+    SUPABASE_URL + '/rest/v1/members?select=id,space_id,credits_remaining&email=ilike.' + encodeURIComponent(email),
     { headers }
   );
   const memText = await memRes.text();
@@ -89,7 +91,42 @@ async function handleCheckout(session, serviceKey) {
     }
   );
   const patchText = await patchRes.text();
-  return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, credits: newCredits, patch_reponse: patchText.slice(0, 200) };
+
+  // 5. Enregistrer le paiement (table payments → factures). Ne bloque jamais l'attribution.
+  let paiement = { skipped: 'non exécuté' };
+  try {
+    const sessionId = session.id || null;
+    let dejaPresent = false;
+    if (sessionId) {
+      const dupRes = await fetch(
+        SUPABASE_URL + '/rest/v1/payments?select=id&stripe_session=eq.' + encodeURIComponent(sessionId),
+        { headers }
+      );
+      if (dupRes.ok) {
+        const dup = await dupRes.json();
+        dejaPresent = Array.isArray(dup) && dup.length > 0;
+      }
+    }
+    if (!dejaPresent) {
+      const insRes = await fetch(SUPABASE_URL + '/rest/v1/payments', {
+        method: 'POST',
+        headers: { ...headers, 'Prefer': 'return=minimal' },
+        body: JSON.stringify({
+          space_id: mems[0].space_id,
+          member_email: email,
+          description: planName,
+          amount_cents: (typeof session.amount_total === 'number') ? session.amount_total : 0,
+          currency: session.currency || 'eur',
+          stripe_session: sessionId
+        })
+      });
+      paiement = { ok: insRes.ok, http: insRes.status };
+    } else {
+      paiement = { ok: true, dedupe: true };
+    }
+  } catch (e) { paiement = { error: String(e) }; }
+
+  return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, credits: newCredits, paiement: paiement, patch_reponse: patchText.slice(0, 200) };
 }
 
 export default async function handler(req) {
@@ -124,7 +161,7 @@ export default async function handler(req) {
   } catch (e) {
     result = { received: true, handled: false, error: String(e) };
   }
-  return new Response(JSON.stringify(result), {
+  return new Response(JSON.stringify(result),
     status: 200,
     headers: { 'content-type': 'application/json' }
   });
