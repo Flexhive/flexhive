@@ -9,25 +9,24 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Check live portal version
+      - name: Check live legal pages
         env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== VERCEL: derniers deploiements ==="
-            curl -s -m 30 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=5" | jq -r '.deployments[] | [.created, .state, (.meta.githubCommitMessage // "-")] | @tsv' 2>&1
-            echo "=== LIVE flexhive.io/member.html ==="
-            curl -s -m 30 https://flexhive.io/member.html -o /tmp/m.html 2>&1
-            echo "taille: $(wc -c < /tmp/m.html) octets"
-            echo "version: $(grep -o 'Portail Membre v[0-9.]*' /tmp/m.html | head -1)"
-            echo "refreshCredits present: $(grep -c 'refreshCredits' /tmp/m.html)"
-            echo "message credits epuises present: $(grep -c 'Crédits épuisés' /tmp/m.html)"
-            echo "=== SUPABASE: membres (credits) ==="
-            psql "$SUPABASE_DB_URL" -c "select email, credits_remaining, status from members order by email;" 2>&1
-            echo "=== SUPABASE: reservations du membre de test ==="
-            psql "$SUPABASE_DB_URL" -c "select b.starts_at, b.status, b.credits_charged from bookings b join members m on m.id = b.member_id where m.email ilike 'flexhive-cowork.diving479%' order by b.starts_at desc limit 10;" 2>&1
-          } > /tmp/diagnostic.log || true
+            echo "=== LIVE /mentions-legales.html ==="
+            curl -s -m 30 -o /tmp/ml.html -w "HTTP %{http_code}\n" https://flexhive.io/mentions-legales.html
+            echo "taille: $(wc -c < /tmp/ml.html) octets"
+            echo "SIREN present: $(grep -c '504 586 249' /tmp/ml.html)"
+            echo "hebergeur Vercel present: $(grep -c 'Vercel Inc' /tmp/ml.html)"
+            echo "=== LIVE /cgv.html ==="
+            curl -s -m 30 -o /tmp/cgv.html -w "HTTP %{http_code}\n" https://flexhive.io/cgv.html
+            echo "taille: $(wc -c < /tmp/cgv.html) octets"
+            echo "franchise TVA presente: $(grep -c '293 B' /tmp/cgv.html)"
+            echo "tarifs presents: $(grep -c '29 €' /tmp/cgv.html)"
+            echo "=== LIVE / footer vitrine ==="
+            curl -s -m 30 https://flexhive.io/ -o /tmp/idx.html
+            echo "liens legaux dans footer: $(grep -c 'mentions-legales.html' /tmp/idx.html)"
+          } > /tmp/diagnostic.log 2>&1 || true
           BODY=$(jq -Rs '{body: .}' /tmp/diagnostic.log 2>/dev/null || echo '{"body":"log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
