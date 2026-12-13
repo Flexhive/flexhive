@@ -1,5 +1,5 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
-// v1.5 — identification de la formule via le lien de paiement ou les métadonnées de session
+// v1.6 — crédits : les passes (à la journée) s'empilent, les abonnements redéfinissent l'allocation
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
@@ -47,9 +47,9 @@ async function handleCheckout(session, serviceKey) {
     'Content-Type': 'application/json'
   };
 
-  // 1. Trouver la formule par son nom
+  // 1. Trouver la formule (identifiant, crédits par achat, périodicité)
   const planRes = await fetch(
-    SUPABASE_URL + '/rest/v1/plans?select=id&name=eq.' + encodeURIComponent(planName),
+    SUPABASE_URL + '/rest/v1/plans?select=id,booking_credits,interval&name=eq.' + encodeURIComponent(planName),
     { headers }
   );
   const planText = await planRes.text();
@@ -58,18 +58,38 @@ async function handleCheckout(session, serviceKey) {
   if (!Array.isArray(plans) || plans.length === 0) {
     return { skipped: 'formule introuvable', plan_http: planRes.status, plan_reponse: planText.slice(0, 200) };
   }
+  const plan = plans[0];
 
-  // 2. Attribuer la formule au membre correspondant à l'email
+  // 2. Lire le membre pour connaître ses crédits actuels
+  const memRes = await fetch(
+    SUPABASE_URL + '/rest/v1/members?select=id,credits_remaining&email=ilike.' + encodeURIComponent(email),
+    { headers }
+  );
+  const memText = await memRes.text();
+  let mems = null;
+  try { mems = JSON.parse(memText); } catch (e) { mems = null; }
+  if (!Array.isArray(mems) || mems.length === 0) {
+    return { skipped: 'membre introuvable pour cet email', mem_http: memRes.status, email: email };
+  }
+  const current = (typeof mems[0].credits_remaining === 'number') ? mems[0].credits_remaining : 0;
+
+  // 3. Calcul des crédits : une passe s'ajoute aux existantes, un abonnement redéfinit l'allocation
+  const isPass = plan.interval === 'day';
+  const newCredits = isPass
+    ? current + (typeof plan.booking_credits === 'number' ? plan.booking_credits : 0)
+    : (typeof plan.booking_credits === 'number' ? plan.booking_credits : 0);
+
+  // 4. Attribuer la formule et le solde de crédits
   const patchRes = await fetch(
     SUPABASE_URL + '/rest/v1/members?email=ilike.' + encodeURIComponent(email),
     {
       method: 'PATCH',
       headers: { ...headers, 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ plan_id: plans[0].id })
+      body: JSON.stringify({ plan_id: plan.id, credits_remaining: newCredits })
     }
   );
   const patchText = await patchRes.text();
-  return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, patch_reponse: patchText.slice(0, 200) };
+  return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, credits: newCredits, patch_reponse: patchText.slice(0, 200) };
 }
 
 export default async function handler(req) {
