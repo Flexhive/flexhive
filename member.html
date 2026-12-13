@@ -4,6 +4,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>
+(function(){ var t="light"; try { t = localStorage.getItem("fh-theme") || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch(e){} if (t==="dark") document.documentElement.classList.add("dark"); })();
+</script>
 <title>Flexhive — Espace membre</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,6 +17,22 @@
     --grad:linear-gradient(135deg,#fbbf24,#f59e0b 45%,#ea580c);
     --shadow-sm:0 2px 10px rgba(41,32,24,0.06); --shadow-md:0 14px 34px rgba(41,32,24,0.12);
   }
+
+  /* ===== Mode nuit ===== */
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark;
+    --ink:#f7efe2; --muted:#a5947c; --line:#2c231a; --soft:#16110d; --card:#1f1813;
+    --brand:#fbbf24; --brand-soft:rgba(251,191,36,0.14); --err:#f87171; --ok:#34d399;
+    --shadow-sm:0 2px 10px rgba(0,0,0,0.45); --shadow-md:0 14px 34px rgba(0,0,0,0.5);
+  }
+  html.dark input, html.dark select { background:#241c14; color:var(--ink); }
+  html.dark header { background:rgba(22,17,13,0.85); }
+  html.dark .tab { background:#241c14; }
+  html.dark .badge { color:#fcd34d; }
+  html.dark .msg.ok { background:rgba(52,211,153,0.12); }
+  html.dark .msg.err { background:rgba(248,113,113,0.12); }
+  html.dark .btn-small { background:rgba(251,191,36,0.12); }
+  html.dark .btn-danger { background:transparent; border-color:rgba(248,113,113,0.4); }
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:"Outfit", system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--soft); line-height:1.6; -webkit-font-smoothing:antialiased; }
   .hidden { display:none !important; }
@@ -61,6 +80,7 @@
     <div class="card">
       <div class="logo">🐝 Flexhive</div>
       <p class="muted" style="margin:6px 0 14px;">Espace membre</p>
+      <button class="btn-small themeToggle" onclick="toggleTheme()" aria-label="Basculer le thème" style="position:absolute; top:14px; right:14px;">🌙</button>
       <div class="tabs">
         <button class="tab active" id="tabMagic" onclick="setAuthTab('magic')">✨ Lien magique</button>
         <button class="tab" id="tabPassword" onclick="setAuthTab('password')">🔑 Mot de passe</button>
@@ -94,6 +114,7 @@
   <header>
     <div class="wrap">
       <div class="logo">🐝 <span id="spaceName">…</span></div>
+      <button class="btn-small themeToggle" onclick="toggleTheme()" aria-label="Basculer le thème" style="margin-right:8px;">🌙</button>
       <button class="btn-small" onclick="logout()">Déconnexion</button>
     </div>
   </header>
@@ -357,6 +378,11 @@ function showMsg(id, text, isError) {
   el.classList.add(isError ? "err" : "ok");
 }
 function hideMsg(id) { document.getElementById(id).className = "msg"; }
+</script>
+<script>
+function applyTheme(t){ document.documentElement.classList.toggle("dark", t === "dark"); try { localStorage.setItem("fh-theme", t); } catch(e){} document.querySelectorAll(".themeToggle").forEach(function(b){ b.textContent = t === "dark" ? "☀️" : "🌙"; }); }
+function toggleTheme(){ applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark"); }
+(function(){ var d = document.documentElement.classList.contains("dark"); document.querySelectorAll(".themeToggle").forEach(function(b){ b.textContent = d ? "☀️" : "🌙"; }); })();
 </script>
 </body>
 </html>
