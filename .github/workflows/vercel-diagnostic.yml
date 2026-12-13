@@ -9,62 +9,38 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Query Vercel API and publish to journal issue
+      - name: Fetch Vercel function logs
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          REPORT=/tmp/report.txt
-          echo "=== VERCEL DIAGNOSTIC ===" > $REPORT
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "VERCEL_TOKEN absent des secrets GitHub" >> $REPORT
-          else
-            AUTH="Authorization: Bearer $VERCEL_TOKEN"
-            PROJECTS_JSON=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects?limit=100")
-            echo "--- Projets du compte (nom, id) ---" >> $REPORT
-            echo "$PROJECTS_JSON" | jq -r '.projects[]? | [.name, .id] | @tsv' | head -n 5 >> $REPORT
-            PID=$(echo "$PROJECTS_JSON" | jq -r '([.projects[]? | select((.name | ascii_downcase) | contains("flexhive"))] | first | .id) // empty')
-            if [ -n "$PID" ]; then
-              echo "--- Variables du projet (nom, environnements, type) ---" >> $REPORT
-              curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | [.key, ((.target // []) | join(",")), .type] | @tsv' >> $REPORT
-            else
-              echo "Projet flexhive introuvable sur ce compte Vercel" >> $REPORT
-            fi
-          fi
-          BODY=$(jq -Rs '{body: .}' $REPORT)
-          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY"
-      - name: Webhook check
-        if: always()
-        run: |
           {
-            echo "=== WEBHOOK CHECK ==="
-            echo "--- GET (attendu 405) ---"
-            curl -s -m 20 -o /tmp/get.txt -w "HTTP %{http_code}\n" https://flexhive.io/api/stripe-webhook || echo "curl failed"
-            head -c 300 /tmp/get.txt 2>/dev/null; echo ""
-            echo "--- POST sans signature (400 = secret ok, 500 = absent) ---"
-            curl -s -m 20 -o /tmp/post.txt -w "HTTP %{http_code}\n" -X POST https://flexhive.io/api/stripe-webhook -H "content-type: application/json" -d '{"diagnostic":true}' || echo "curl failed"
-            head -c 300 /tmp/post.txt 2>/dev/null; echo ""
-          } > /tmp/webhook.log
-      - name: Publish webhook result
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          BODY=$(jq -Rs '{body: .}' /tmp/webhook.log 2>/dev/null || echo '{"body":"webhook log indisponible"}')
+            echo "=== VERCEL LOGS (10 dernieres minutes) ==="
+            AUTH="Authorization: Bearer $VERCEL_TOKEN"
+            PID="prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn"
+            UNTIL=$(date +%s%3N)
+            SINCE=$((UNTIL - 600000))
+            echo "--- essai /v2/projects/$PID/logs ---"
+            curl -s -m 25 -H "$AUTH" "https://api.vercel.com/v2/projects/$PID/logs?limit=100&since=$SINCE&until=$UNTIL" -o /tmp/logs2.json -w "HTTP %{http_code}\n"
+            head -c 3000 /tmp/logs2.json 2>/dev/null; echo ""
+            echo "--- essai /v1/projects/$PID/logs ---"
+            curl -s -m 25 -H "$AUTH" "https://api.vercel.com/v1/projects/$PID/logs?limit=100&since=$SINCE&until=$UNTIL" -o /tmp/logs1.json -w "HTTP %{http_code}\n"
+            head -c 3000 /tmp/logs1.json 2>/dev/null; echo ""
+            echo "--- essai /v1/integration-configuration/logs ---"
+            curl -s -m 25 -H "$AUTH" "https://api.vercel.com/v1/projects/$PID/logs?limit=100&query=stripe-webhook" -o /tmp/logs3.json -w "HTTP %{http_code}\n"
+            head -c 3000 /tmp/logs3.json 2>/dev/null; echo ""
+          } > /tmp/vlogs.log 2>&1 || true
+          BODY=$(jq -Rs '{body: .}' /tmp/vlogs.log 2>/dev/null || echo '{"body":"logs indisponibles"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
       - name: Check members table
         if: always()
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
             echo "=== MEMBRES (email, plan_id, status) ==="
             psql "$SUPABASE_DB_URL" -c "select email, plan_id, status from members order by email;" 2>&1
           } > /tmp/members.log || true
-      - name: Publish members result
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
           BODY=$(jq -Rs '{body: .}' /tmp/members.log 2>/dev/null || echo '{"body":"members log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
