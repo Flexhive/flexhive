@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
 permissions:
+  contents: read
   issues: write
 jobs:
   diagnose:
@@ -10,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run pending SQL if present
+        id: runsql
+        if: always()
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -20,13 +23,17 @@ jobs:
             echo "no pending.sql" > /tmp/sql.log
           fi
       - name: Check webhook and Vercel, publish to journal issue
+        if: always()
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           REPORT=/tmp/report.txt
-          echo "=== SUPABASE SQL ===" > $REPORT
-          head -c 4000 /tmp/sql.log >> $REPORT 2>/dev/null || true
+          echo "=== ETAPES ===" > $REPORT
+          echo "checkout + sql: ${{ steps.runsql.outcome }}" >> $REPORT
+          echo "" >> $REPORT
+          echo "=== SUPABASE SQL ===" >> $REPORT
+          head -c 4000 /tmp/sql.log >> $REPORT 2>/dev/null || echo "(sql log indisponible)" >> $REPORT
           echo "" >> $REPORT
           echo "=== WEBHOOK DIAGNOSTIC ===" >> $REPORT
           echo "--- GET (attendu: 405 si déployé) ---" >> $REPORT
