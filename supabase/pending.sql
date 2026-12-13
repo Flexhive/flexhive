@@ -1,1 +1,1 @@
--- Exécution de diagnostic (aucune opération SQL)
+-- Deuxième diagnostic après redéploiement
