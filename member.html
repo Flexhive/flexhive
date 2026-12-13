@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Portail Membre v2.3 -->
+<!-- Flexhive Portail Membre v2.5 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -292,9 +292,15 @@ async function createBooking() {
   });
   if (error) {
     if (error.code === "23P01") return showMsg("bkMsg", "Ce créneau est déjà réservé pour cette ressource. Choisissez un autre horaire.", true);
+    if (error.message && error.message.indexOf("Crédits épuisés") !== -1) return showMsg("bkMsg", "Crédits épuisés — rachetez une passe dans « Nos formules » ci-dessus pour réserver.", true);
     return showMsg("bkMsg", error.message, true);
   }
+  const before = (typeof me.credits_remaining === "number") ? me.credits_remaining : null;
   showMsg("bkMsg", "Réservation confirmée ✓ À bientôt !", false);
+  await refreshCredits();
+  if (before !== null && me.credits_remaining === before - 1) {
+    showMsg("bkMsg", "Réservation confirmée ✓ 1 crédit utilisé — il vous en reste " + me.credits_remaining + ".", false);
+  }
   loadBookings();
 }
 
@@ -320,6 +326,7 @@ async function loadHistory() {
 async function cancelBooking(id) {
   if (!confirm("Annuler cette réservation ?")) return;
   await sb.from("bookings").update({ status: "cancelled" }).eq("id", id);
+  await refreshCredits();
   loadBookings();
 }
 
@@ -342,6 +349,17 @@ async function loadBookings() {
       </div>
       <button class="btn-danger" onclick="cancelBooking('${b.id}')">Annuler</button>
     </div>`).join("");
+}
+
+/* ---------------- SOLDE DE CREDITS ---------------- */
+async function refreshCredits() {
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: ms } = await sb.from("members").select("email, credits_remaining").limit(5);
+  const row = (ms || []).find(m => m.email.toLowerCase() === (user.email || "").toLowerCase());
+  if (row && typeof row.credits_remaining === "number") {
+    me.credits_remaining = row.credits_remaining;
+    loadPlan();
+  }
 }
 
 /* ---------------- RESSOURCES & FORMULE ---------------- */
