@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Portail Membre v2.1 -->
+<!-- Flexhive Portail Membre v2.3 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -135,7 +135,7 @@
       <div class="card">
         <h2>Nos formules</h2>
         <p class="muted" style="margin-bottom:6px;">Choisissez votre formule et payez en ligne en toute sécurité.</p>
-        <p class="muted" id="planGuard" style="display:none; margin-bottom:6px;">Une formule est déjà active sur votre compte. Pour la changer ou en racheter, contactez votre espace.</p>
+        <p class="muted" id="planGuard" style="display:none; margin-bottom:6px;">Une formule est déjà active sur votre compte. Pour la changer, contactez votre espace — les passes à la journée restent rachetables.</p>
         <div id="planShop"></div>
       </div>
       <div class="card">
@@ -261,7 +261,9 @@ async function loadPlans() {
     const period = p.interval === "month" ? "€ / mois" : p.interval === "day" ? "€ / jour" : "€";
     const mine = me.plan_id === p.id ? ' <span class="badge">Ma formule</span>' : "";
     let btn;
-    if (me.plan_id) {
+    if (me.plan_id && p.interval === "day" && p.stripe_link) {
+      btn = `<a class="btn-primary" style="display:block; text-align:center; text-decoration:none; padding:10px 18px; width:auto; margin-top:0;" href="${p.stripe_link}?prefilled_email=${encodeURIComponent(me.email)}" target="_blank" rel="noopener">Racheter · ${price} ${period}</a>`;
+    } else if (me.plan_id) {
       btn = '<span class="muted">Contactez votre espace</span>';
     } else if (p.stripe_link) {
       btn = `<a class="btn-primary" style="display:block; text-align:center; text-decoration:none; padding:10px 18px; width:auto; margin-top:0;" href="${p.stripe_link}?prefilled_email=${encodeURIComponent(me.email)}" target="_blank" rel="noopener">Choisir · ${price} ${period}</a>`;
@@ -359,7 +361,8 @@ async function loadPlan() {
     document.getElementById("planName").textContent = plan.name;
     document.getElementById("planDesc").textContent =
       (plan.price_cents / 100).toFixed(2) + " € / " + (plan.interval === "month" ? "mois" : plan.interval === "day" ? "jour" : plan.interval) +
-      (plan.booking_credits === 0 ? " · illimité" : " · " + plan.booking_credits + " crédits");
+      (plan.booking_credits === 0 ? " · illimité" : " · " + plan.booking_credits + " crédits") +
+      (plan.booking_credits !== 0 && typeof me.credits_remaining === "number" ? " · " + me.credits_remaining + " restant" + (me.credits_remaining > 1 ? "s" : "") : "");
   } else {
     document.getElementById("planName").textContent = "À définir";
     document.getElementById("planDesc").textContent = "Votre espace vous attribuera bientôt une formule.";
