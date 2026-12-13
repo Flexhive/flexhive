@@ -1,5 +1,9 @@
-ALTER TABLE
-UPDATE 1
-UPDATE 1
-UPDATE 1
 exit_code=0
+
+=== WEBHOOK DIAGNOSTIC ===
+--- GET /api/stripe-webhook (attendu: 405 si déployé) ---
+HTTP 405
+Method not allowed
+--- POST sans signature (400 = secret configuré, 500 = non configuré) ---
+HTTP 500
+Serveur non configuré (STRIPE_WEBHOOK_SECRET)
