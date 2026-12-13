@@ -9,7 +9,7 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Migration factures + verification
+      - name: Migration + deploiement force + verification
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -51,14 +51,26 @@ jobs:
           EOSQL
           echo "=== VERIF BASE ===" >> /tmp/out.log
           psql "$DB_URL" -c "select member_email, description, amount_cents, invoice_number from public.payments order by created_at;" >> /tmp/out.log 2>&1
-          psql "$DB_URL" -c "select column_name from information_schema.columns where table_name = 'spaces' and column_name in ('legal_name','legal_address','siret','vat_rate');" >> /tmp/out.log 2>&1
-          echo "=== LIVE /app.html ===" >> /tmp/out.log
-          curl -s -m 20 "https://flexhive.io/app.html" -o /tmp/app.html -w "HTTP %{http_code}\n" >> /tmp/out.log 2>&1
-          echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app.html | head -1)" >> /tmp/out.log 2>&1
-          echo "tab factures: $(grep -c 'tab-invoices' /tmp/app.html)" >> /tmp/out.log 2>&1
+          echo "=== DEPLOIEMENTS AVANT (10 derniers) ===" >> /tmp/out.log
+          curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=10" | jq -r '.deployments[] | [.created, .state, (.meta.githubCommitMessage // "-")] | @tsv' >> /tmp/out.log 2>&1
+          echo "=== DECLENCHEMENT DEPLOIEMENT PRODUCTION VIA API ===" >> /tmp/out.log
+          REPO_ID=$(curl -s -m 20 -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Flexhive/flexhive | jq -r '.id')
+          echo "repoId GitHub : $REPO_ID" >> /tmp/out.log
+          printf '{"name":"flexhive","project":"prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn","target":"production","gitSource":{"type":"github","repoId":%s,"ref":"main"}}' "$REPO_ID" > /tmp/dep.json
+          DEP=$(curl -s -m 40 -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" "https://api.vercel.com/v13/deployments" -d @/tmp/dep.json)
+          echo "$DEP" | jq -r '"etat: " + (.state // "?") + " | url: " + (.url // "-") + " | erreur: " + (.error.message // "aucune")' >> /tmp/out.log 2>&1
+          echo "$DEP" | jq -r '.id // empty' > /tmp/dep_id
+          echo "Attente du build (80 s)..." >> /tmp/out.log
+          sleep 80
+          if [ -s /tmp/dep_id ]; then
+            echo "=== ETAT DU NOUVEAU DEPLOIEMENT ===" >> /tmp/out.log
+            curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/$(cat /tmp/dep_id)" | jq -r '"etat: " + (.state // "?") + " | erreur build: " + (.errorMessage // "aucune")' >> /tmp/out.log 2>&1
+          fi
+          echo "=== LIVE /app.html (re-test) ===" >> /tmp/out.log
+          curl -s -m 20 "https://flexhive.io/app.html" -o /tmp/app3.html -w "HTTP %{http_code}\n" >> /tmp/out.log 2>&1
+          echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app3.html | head -1)" >> /tmp/out.log 2>&1
+          echo "tab factures: $(grep -c 'tab-invoices' /tmp/app3.html)" >> /tmp/out.log 2>&1
           echo "=== LIVE /api/stripe-webhook ===" >> /tmp/out.log
           curl -s -m 20 -X POST "https://flexhive.io/api/stripe-webhook" -o /dev/null -w "HTTP %{http_code} (400 attendu)\n" >> /tmp/out.log 2>&1
-          echo "=== VERCEL DEPLOIEMENTS (6 derniers) ===" >> /tmp/out.log
-          curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=6" | jq -r '.deployments[] | [.created, .state, (.meta.githubCommitMessage // "-")] | @tsv' >> /tmp/out.log 2>&1
           BODY=$(jq -n --rawfile b /tmp/out.log '{body: $b}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
