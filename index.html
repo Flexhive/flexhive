@@ -182,6 +182,16 @@
   .quote figcaption b { color:var(--ink); }
   .scene { background:var(--card); border:1px solid var(--line); border-radius:24px; overflow:hidden; box-shadow:var(--shadow-md); }
   .scene svg { display:block; width:100%; height:auto; }
+
+  /* Comparaison */
+  .compare { overflow-x:auto; background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow-sm); }
+  .compare table { width:100%; border-collapse:collapse; min-width:580px; }
+  .compare th, .compare td { padding:14px 16px; text-align:left; font-size:14px; border-bottom:1px solid var(--line); }
+  .compare thead th { font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .compare th.hl, .compare td.hl { background:var(--honey-soft); }
+  .compare td.hl { font-weight:700; color:var(--honey-3); }
+  .compare td:first-child { font-weight:600; }
+  .compare tbody tr:last-child td { border-bottom:none; }
 </style>
 </head>
 <body>
@@ -272,60 +282,134 @@
 
 <section class="wrap">
   <div class="scene reveal d1" aria-hidden="true">
-    <svg viewBox="0 0 1200 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration d'un espace de coworking chaleureux">
+    <svg viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustration d'un espace de coworking chaleureux">
       <defs>
-        <linearGradient id="fh-bg" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fff9ef"/><stop offset="1" stop-color="#fef3c7"/>
+        <linearGradient id="fh2-wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff9ef"/><stop offset="1" stop-color="#fdf0d5"/>
         </linearGradient>
+        <linearGradient id="fh2-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#fde68a"/>
+        </linearGradient>
+        <pattern id="fh2-dots" width="46" height="46" patternUnits="userSpaceOnUse">
+          <circle cx="4" cy="4" r="1.6" fill="#e6d5b8" opacity="0.55"/>
+        </pattern>
+        <radialGradient id="fh2-glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#fbbf24" stop-opacity="0.55"/><stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+        </radialGradient>
       </defs>
-      <rect width="1200" height="420" fill="url(#fh-bg)"/>
-      <!-- fenêtre + soleil -->
-      <rect x="70" y="46" width="310" height="250" rx="16" fill="#ffffff" stroke="#e6d5b8" stroke-width="7"/>
-      <rect x="218" y="46" width="8" height="250" fill="#e6d5b8"/>
-      <rect x="70" y="167" width="310" height="8" fill="#e6d5b8"/>
-      <circle cx="150" cy="130" r="40" fill="#fbbf24"/>
-      <circle cx="150" cy="130" r="58" fill="#fbbf24" opacity="0.22"/>
-      <path d="M226 90 L470 330 L390 330 Z" fill="#fbbf24" opacity="0.10"/>
-      <path d="M226 150 L520 340 L460 340 Z" fill="#fbbf24" opacity="0.08"/>
+
+      <!-- mur + texture -->
+      <rect width="1200" height="520" fill="url(#fh2-wall)"/>
+      <rect width="1200" height="400" fill="url(#fh2-dots)"/>
+
+      <!-- rayon de lumiere depuis la fenetre -->
+      <path d="M382 90 L760 400 L560 400 Z" fill="#fbbf24" opacity="0.07"/>
+
+      <!-- fenetre -->
+      <rect x="66" y="56" width="312" height="286" rx="18" fill="url(#fh2-sky)" stroke="#ffffff" stroke-width="10"/>
+      <rect x="66" y="56" width="312" height="286" rx="18" fill="none" stroke="#e6d5b8" stroke-width="4"/>
+      <rect x="218" y="56" width="8" height="286" fill="#ffffff"/>
+      <rect x="66" y="196" width="312" height="8" fill="#ffffff"/>
+      <circle cx="140" cy="132" r="34" fill="#fbbf24"/>
+      <circle cx="140" cy="132" r="52" fill="url(#fh2-glow)"/>
+      <ellipse cx="250" cy="118" rx="34" ry="12" fill="#ffffff" opacity="0.85"/>
+      <ellipse cx="270" cy="130" rx="24" ry="9" fill="#ffffff" opacity="0.7"/>
+      <path d="M66 342 Q170 268 268 342 Z" fill="#fbbf24" opacity="0.75"/>
+      <path d="M222 342 Q300 296 378 342 Z" fill="#f59e0b" opacity="0.55"/>
+      <!-- rebord de fenetre -->
+      <rect x="56" y="342" width="332" height="12" rx="6" fill="#d97706"/>
+
+      <!-- etagere a livres sous la fenetre -->
+      <rect x="92" y="392" width="260" height="9" rx="4" fill="#d97706"/>
+      <rect x="102" y="401" width="8" height="0" fill="none"/>
+      <rect x="120" y="366" width="12" height="26" rx="3" fill="#b45309"/>
+      <rect x="136" y="372" width="11" height="20" rx="3" fill="#059669"/>
+      <rect x="150" y="362" width="12" height="30" rx="3" fill="#1f1710" opacity="0.8"/>
+      <rect x="166" y="370" width="10" height="22" rx="3" fill="#f59e0b"/>
+      <rect x="210" y="374" width="46" height="18" rx="9" fill="#fef3c7" stroke="#e6d5b8" stroke-width="3"/>
+      <rect x="270" y="366" width="12" height="26" rx="3" fill="#059669"/>
+      <rect x="286" y="372" width="11" height="20" rx="3" fill="#b45309"/>
+      <rect x="300" y="364" width="12" height="28" rx="3" fill="#d97706"/>
+
+      <!-- miroir rond -->
+      <circle cx="440" cy="118" r="38" fill="#ffffff" stroke="#d97706" stroke-width="7"/>
+      <path d="M428 104 a18 18 0 0 1 16 -6" stroke="#fde68a" stroke-width="4" fill="none" stroke-linecap="round"/>
+
+      <!-- plante au sol (gauche) -->
+      <path d="M462 396 C436 336 448 292 476 268 M462 396 C420 348 408 318 424 286 M462 396 C486 344 502 316 496 280" stroke="#059669" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="478" cy="262" rx="17" ry="26" fill="#10b981" transform="rotate(-18 478 262)"/>
+      <ellipse cx="422" cy="280" rx="15" ry="24" fill="#059669" transform="rotate(24 422 280)"/>
+      <ellipse cx="498" cy="274" rx="15" ry="24" fill="#10b981" transform="rotate(12 498 274)"/>
+      <path d="M436 396 h52 l-8 40 h-36 Z" fill="#d97706"/>
+      <ellipse cx="462" cy="440" rx="34" ry="7" fill="#1f1710" opacity="0.07"/>
+
       <!-- lampes suspendues -->
-      <line x1="580" y1="0" x2="580" y2="64" stroke="#d97706" stroke-width="5"/>
-      <path d="M548 64 h64 l-12 34 h-40 Z" fill="#f59e0b"/>
-      <circle cx="580" cy="108" r="8" fill="#fff7e6"/>
-      <circle cx="580" cy="108" r="30" fill="#fbbf24" opacity="0.28"/>
-      <line x1="860" y1="0" x2="860" y2="44" stroke="#d97706" stroke-width="5"/>
-      <path d="M828 44 h64 l-12 34 h-40 Z" fill="#f59e0b"/>
-      <circle cx="860" cy="88" r="8" fill="#fff7e6"/>
-      <circle cx="860" cy="88" r="30" fill="#fbbf24" opacity="0.28"/>
-      <!-- plante gauche -->
-      <path d="M470 316 q-8 -70 22 -96 M470 316 q-30 -50 -14 -86 M470 316 q34 -34 44 -78" stroke="#059669" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <path d="M440 316 h60 l-8 34 h-44 Z" fill="#d97706"/>
-      <!-- bureau 1 + laptop + personne -->
-      <rect x="520" y="286" width="200" height="12" rx="6" fill="#b45309"/>
-      <rect x="536" y="298" width="10" height="62" fill="#b45309"/>
-      <rect x="694" y="298" width="10" height="62" fill="#b45309"/>
-      <rect x="560" y="248" width="66" height="38" rx="6" fill="#1f1710" opacity="0.82"/>
-      <rect x="552" y="286" width="82" height="8" rx="4" fill="#1f1710" opacity="0.82"/>
-      <circle cx="676" cy="222" r="20" fill="#b45309"/>
-      <path d="M652 250 q0 -20 24 -20 q24 0 24 20 l4 36 h-56 Z" fill="#d97706"/>
-      <!-- bureau 2 + laptop -->
-      <rect x="790" y="286" width="200" height="12" rx="6" fill="#b45309"/>
-      <rect x="806" y="298" width="10" height="62" fill="#b45309"/>
-      <rect x="964" y="298" width="10" height="62" fill="#b45309"/>
-      <rect x="830" y="248" width="66" height="38" rx="6" fill="#1f1710" opacity="0.82"/>
-      <rect x="822" y="286" width="82" height="8" rx="4" fill="#1f1710" opacity="0.82"/>
+      <line x1="640" y1="0" x2="640" y2="72" stroke="#b45309" stroke-width="5"/>
+      <path d="M606 72 h68 l-13 36 h-42 Z" fill="#f59e0b"/>
+      <circle cx="640" cy="116" r="9" fill="#fff7e6"/>
+      <circle cx="640" cy="116" r="34" fill="url(#fh2-glow)"/>
+      <line x1="980" y1="0" x2="980" y2="56" stroke="#b45309" stroke-width="5"/>
+      <path d="M946 56 h68 l-13 36 h-42 Z" fill="#f59e0b"/>
+      <circle cx="980" cy="100" r="9" fill="#fff7e6"/>
+      <circle cx="980" cy="100" r="34" fill="url(#fh2-glow)"/>
+
+      <!-- grand bureau -->
+      <ellipse cx="700" cy="412" rx="216" ry="11" fill="#1f1710" opacity="0.06"/>
+      <rect x="500" y="300" width="400" height="14" rx="7" fill="#b45309"/>
+      <rect x="518" y="314" width="12" height="88" fill="#92400e"/>
+      <rect x="870" y="314" width="12" height="88" fill="#92400e"/>
+
+      <!-- personne A (assise, chandail ambre) -->
+      <circle cx="598" cy="230" r="21" fill="#eab890"/>
+      <circle cx="598" cy="212" r="13" fill="#1f1710"/>
+      <circle cx="584" cy="204" r="9" fill="#1f1710"/>
+      <path d="M574 256 q24 -16 48 0 l8 44 h-64 Z" fill="#d97706"/>
+      <rect x="566" y="252" width="64" height="36" rx="6" fill="#1f1710" opacity="0.85"/>
+      <rect x="558" y="288" width="80" height="8" rx="4" fill="#1f1710" opacity="0.85"/>
+      <path d="M622 268 q14 6 12 20" stroke="#eab890" stroke-width="9" fill="none" stroke-linecap="round"/>
+
       <!-- tasses -->
-      <rect x="744" y="272" width="18" height="14" rx="4" fill="#fff"/>
-      <path d="M762 275 q10 4 0 8" stroke="#fff" stroke-width="3" fill="none"/>
-      <rect x="928" y="272" width="18" height="14" rx="4" fill="#fff"/>
-      <!-- personne debout droite -->
-      <circle cx="1064" cy="196" r="22" fill="#1f1710" opacity="0.85"/>
-      <path d="M1038 226 q26 -16 52 0 l6 90 h-64 Z" fill="#1f1710" opacity="0.85"/>
-      <!-- plante droite -->
-      <path d="M1116 316 q-6 -56 18 -78 M1116 316 q-26 -40 -10 -68" stroke="#059669" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <path d="M1090 316 h52 l-7 34 h-38 Z" fill="#d97706"/>
+      <rect x="652" y="284" width="20" height="16" rx="5" fill="#ffffff"/>
+      <path d="M672 288 q11 4 0 9" stroke="#ffffff" stroke-width="3" fill="none"/>
+      <rect x="728" y="284" width="20" height="16" rx="5" fill="#ffffff"/>
+      <path d="M748 288 q11 4 0 9" stroke="#ffffff" stroke-width="3" fill="none"/>
+
+      <!-- personne B (assise, chandail vert) -->
+      <circle cx="790" cy="226" r="21" fill="#eab890"/>
+      <path d="M769 222 q4 -26 21 -26 q17 0 21 26 q-21 -10 -42 0 Z" fill="#1f1710"/>
+      <path d="M766 252 q24 -16 48 0 l8 48 h-64 Z" fill="#059669"/>
+      <rect x="758" y="248" width="64" height="36" rx="6" fill="#1f1710" opacity="0.85"/>
+      <rect x="750" y="284" width="80" height="8" rx="4" fill="#1f1710" opacity="0.85"/>
+      <path d="M766 264 q-14 8 -10 22" stroke="#eab890" stroke-width="9" fill="none" stroke-linecap="round"/>
+
+      <!-- petite plante sur le bureau -->
+      <rect x="846" y="278" width="18" height="14" rx="4" fill="#d97706"/>
+      <path d="M855 278 q-2 -18 4 -26 M855 278 q-12 -12 -10 -24" stroke="#059669" stroke-width="5" fill="none" stroke-linecap="round"/>
+
+      <!-- personne debout (droite) avec cafe -->
+      <ellipse cx="1052" cy="414" rx="52" ry="9" fill="#1f1710" opacity="0.07"/>
+      <circle cx="1052" cy="212" r="23" fill="#eab890"/>
+      <path d="M1028 208 q4 -28 24 -28 q20 0 24 28 q-24 -12 -48 0 Z" fill="#1f1710"/>
+      <path d="M1024 244 q28 -18 56 0 l10 92 h-76 Z" fill="#1f1710" opacity="0.88"/>
+      <rect x="1036" y="336" width="12" height="64" fill="#1f1710" opacity="0.88"/>
+      <rect x="1056" y="336" width="12" height="64" fill="#1f1710" opacity="0.88"/>
+      <path d="M1080 262 q18 10 14 34" stroke="#eab890" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <rect x="1086" y="288" width="20" height="18" rx="5" fill="#ffffff"/>
+
+      <!-- plante haute (droite) -->
+      <path d="M1140 396 C1118 336 1126 296 1150 272 M1140 396 C1160 344 1172 318 1166 284" stroke="#059669" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="1152" cy="264" rx="16" ry="25" fill="#10b981" transform="rotate(-16 1152 264)"/>
+      <ellipse cx="1168" cy="278" rx="14" ry="22" fill="#059669" transform="rotate(18 1168 278)"/>
+      <path d="M1116 396 h48 l-7 40 h-34 Z" fill="#d97706"/>
+      <ellipse cx="1140" cy="440" rx="32" ry="7" fill="#1f1710" opacity="0.07"/>
+
       <!-- sol -->
-      <rect x="0" y="360" width="1200" height="60" fill="#f0e4d0"/>
-      <rect x="0" y="360" width="1200" height="6" fill="#e6d5b8"/>
+      <rect x="0" y="400" width="1200" height="120" fill="#f0e4d0"/>
+      <rect x="0" y="400" width="1200" height="6" fill="#e6d5b8"/>
+      <line x1="180" y1="406" x2="150" y2="520" stroke="#e6d5b8" stroke-width="3"/>
+      <line x1="520" y1="406" x2="500" y2="520" stroke="#e6d5b8" stroke-width="3"/>
+      <line x1="860" y1="406" x2="850" y2="520" stroke="#e6d5b8" stroke-width="3"/>
+      <line x1="1120" y1="406" x2="1120" y2="520" stroke="#e6d5b8" stroke-width="3"/>
     </svg>
   </div>
 </section>
@@ -350,6 +434,34 @@
       <blockquote>« Les day pass et abonnements se vendent en ligne et la formule est attribuée automatiquement. Je gagne des heures chaque semaine. »</blockquote>
       <figcaption><b>Sofia M.</b> · Co-gérante d'un espace hybride, Nantes</figcaption>
     </figure>
+  </div>
+</section>
+
+<section class="wrap" id="pourqui">
+  <h2 class="reveal">Pensé pour les espaces qui veulent simple</h2>
+  <p class="section-sub reveal">Quel que soit la taille de votre espace, Flexhive suit votre rythme.</p>
+  <div class="features">
+    <div class="feature reveal d1"><div class="f-ico">🏡</div><h3>Espaces indépendants</h3><p>Vous gérez seul un espace de 5 à 50 places ? Tout ce qu'il vous faut, sans formation ni paramétrage interminable.</p></div>
+    <div class="feature reveal d2"><div class="f-ico">☕</div><h3>Cafés-coworking hybrides</h3><p>Une salle partagée le matin, des ateliers l'après-midi ? Vos ressources et créneaux s'adaptent à chaque usage.</p></div>
+    <div class="feature reveal d3"><div class="f-ico">🏢</div><h3>Espaces en croissance</h3><p>Vous passez de 10 à 100 membres ? Ajoutez ressources et formules au fur et à mesure, sans changer d'outil.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="comparaison">
+  <h2 class="reveal">Le juste milieu, enfin possible</h2>
+  <p class="section-sub reveal">Entre le tableur ingérable et les usines à gaz hors de prix.</p>
+  <div class="compare reveal d1">
+    <table>
+      <thead><tr><th></th><th class="hl">🐝 Flexhive</th><th>Tableur</th><th>Solutions classiques</th></tr></thead>
+      <tbody>
+        <tr><td>Mise en place</td><td class="hl">✓ Un après-midi</td><td>✓ Rapide… au début</td><td>✗ Jours de paramétrage</td></tr>
+        <tr><td>Réservations en ligne par les membres</td><td class="hl">✓ Incluses</td><td>✗ Par email ou SMS</td><td>△ Souvent en option</td></tr>
+        <tr><td>Portail membre dédié</td><td class="hl">✓ Inclus</td><td>✗</td><td>△ Module à part</td></tr>
+        <tr><td>Paiement des formules en ligne</td><td class="hl">✓ Stripe intégré</td><td>✗</td><td>△ Selon l'outil</td></tr>
+        <tr><td>Prise en main</td><td class="hl">✓ Zéro formation</td><td>✓ Vous l'avez fait vous-même</td><td>✗ Formation conseillée</td></tr>
+        <tr><td>Tarif</td><td class="hl">29 €/mois</td><td>Gratuit… et ingérable</td><td>Montent vite avec les options</td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
