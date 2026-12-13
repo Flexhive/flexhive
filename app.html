@@ -1,0 +1,469 @@
+<!doctype html>
+<!-- Flexhive Opérateur v2.1 -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Flexhive — Gestion d'espace</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --soft:#f8fafc; --brand:#f59e0b; --err:#dc2626; --ok:#059669; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--soft); line-height:1.5; }
+  .hidden { display:none !important; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; } h2 { font-size: 17px; margin-bottom: 10px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .muted { color:var(--muted); font-size:13px; }
+  label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
+  input, select { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:15px; background:#fff; }
+  input:focus, select:focus { outline:none; border-color:var(--brand); }
+  button { padding:10px 18px; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; }
+  .btn-primary { background:var(--ink); color:#fff; width:100%; margin-top:14px; }
+  .btn-small { background:var(--soft); border:1px solid var(--line); font-size:13px; padding:6px 12px; }
+  .btn-danger { color:var(--err); background:#fff; border:1px solid #fecaca; font-size:13px; padding:6px 12px; }
+  .msg { margin-top:12px; font-size:14px; padding:10px 12px; border-radius:8px; display:none; }
+  .msg.ok { display:block; background:#ecfdf5; color:var(--ok); }
+  .msg.err { display:block; background:#fef2f2; color:var(--err); }
+  header { background:#fff; border-bottom:1px solid var(--line); }
+  header .wrap { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; }
+  .logo { font-weight:800; font-size:18px; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; margin-bottom:14px; }
+  .tab { padding:8px 16px; border-radius:999px; border:1px solid var(--line); background:#fff; font-size:14px; white-space:nowrap; }
+  .tab.active { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .row:last-child { border-bottom:none; }
+  .badge { font-size:11px; font-weight:700; padding:3px 8px; border-radius:999px; background:#fef3c7; color:#92400e; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:520px){ .grid2 { grid-template-columns:1fr; } }
+  .empty { text-align:center; color:var(--muted); padding:24px 0; }
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .stat { text-align:center; padding:10px 6px; border:1px solid var(--line); border-radius:10px; background:var(--soft); }
+  .stat b { display:block; font-size:24px; }
+  .stat span { font-size:12px; color:var(--muted); }
+  .badge.ok { background:#ecfdf5; color:var(--ok); }
+  .badge.off { background:#f1f5f9; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ================= ÉCRAN CONNEXION ================= -->
+<div id="auth" class="hidden">
+  <div class="wrap" style="max-width:420px; padding-top:40px;">
+    <div class="card">
+      <div class="logo">🐝 Flexhive</div>
+      <p class="muted" style="margin:6px 0 14px;">Gestion d'espace de coworking</p>
+      <h2 id="authTitle">Connexion</h2>
+      <div id="nameField" class="hidden">
+        <label>Nom complet</label>
+        <input id="fullName" type="text" placeholder="Marie Dupont" />
+      </div>
+      <label>Email</label>
+      <input id="email" type="email" placeholder="toi@exemple.com" />
+      <label>Mot de passe</label>
+      <input id="password" type="password" placeholder="6 caractères minimum" />
+      <button id="authBtn" class="btn-primary" onclick="submitAuth()">Connexion</button>
+      <p class="muted" style="margin-top:14px; text-align:center;">
+        <a href="#" id="authSwitch" onclick="toggleAuthMode();return false;">Créer un compte</a>
+      </p>
+      <div id="authMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APPLICATION ================= -->
+<div id="app" class="hidden">
+  <header>
+    <div class="wrap">
+      <div class="logo">🐝 <span id="spaceName">…</span></div>
+      <button class="btn-small" onclick="logout()">Déconnexion</button>
+    </div>
+  </header>
+  <div class="wrap">
+    <div id="seedBox" class="card hidden">
+      <h2>Bienvenue !</h2>
+      <p class="muted">C'est votre premier lancement. Créez un espace de démonstration pré-rempli (4 desks, 2 salles, 1 cabine, 3 formules, 3 membres) pour découvrir l'application.</p>
+      <button class="btn-primary" onclick="seedDemo()">Créer mon espace de démonstration</button>
+      <div id="seedMsg" class="msg"></div>
+    </div>
+    <div id="mainUI" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="bookings" onclick="switchTab('bookings')">📅 Réservations</button>
+        <button class="tab" data-tab="resources" onclick="switchTab('resources')">🪑 Ressources</button>
+        <button class="tab" data-tab="members" onclick="switchTab('members')">👥 Membres</button>
+        <button class="tab" data-tab="plans" onclick="switchTab('plans')">💳 Formules</button>
+      </div>
+
+      <div id="tab-bookings">
+        <div class="card">
+          <div class="stats">
+            <div class="stat"><b id="stToday">0</b><span>réservations aujourd'hui</span></div>
+            <div class="stat"><b id="stMembers">0</b><span>membres actifs</span></div>
+            <div class="stat"><b id="stResources">0</b><span>ressources</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Nouvelle réservation</h2>
+          <label>Membre</label><select id="bkMember"></select>
+          <label>Ressource</label><select id="bkResource"></select>
+          <div class="grid2">
+            <div><label>Date</label><input id="bkDate" type="date" /></div>
+            <div><label>Début</label><input id="bkStart" type="time" value="09:00" /></div>
+          </div>
+          <div class="grid2">
+            <div><label>Fin</label><input id="bkEnd" type="time" value="17:00" /></div>
+            <div><label>Note (optionnel)</label><input id="bkNote" type="text" /></div>
+          </div>
+          <button class="btn-primary" onclick="createBooking()">Réserver</button>
+          <div id="bkMsg" class="msg"></div>
+        </div>
+        <div class="card">
+          <h2>Réservations à venir</h2>
+          <div id="bookingList"></div>
+        </div>
+      </div>
+
+      <div id="tab-resources" class="hidden">
+        <div class="card">
+          <h2>Ajouter une ressource</h2>
+          <div class="grid2">
+            <div><label>Nom</label><input id="rsName" placeholder="Desk 5" /></div>
+            <div><label>Type</label>
+              <select id="rsKind"><option value="desk">Desk</option><option value="room">Salle de réunion</option><option value="phone_booth">Cabine téléphonique</option></select>
+            </div>
+          </div>
+          <div class="grid2">
+            <div><label>Capacité</label><input id="rsCap" type="number" value="1" min="1" /></div>
+            <div></div>
+          </div>
+          <button class="btn-primary" onclick="createResource()">Ajouter</button>
+          <div id="rsMsg" class="msg"></div>
+        </div>
+        <div class="card"><h2>Mes ressources</h2><div id="resourceList"></div></div>
+      </div>
+
+      <div id="tab-members" class="hidden">
+        <div class="card">
+          <h2>Ajouter un membre</h2>
+          <div class="grid2">
+            <div><label>Nom complet</label><input id="mbName" placeholder="Marie Dupont" /></div>
+            <div><label>Email</label><input id="mbEmail" type="email" placeholder="marie@exemple.com" /></div>
+          </div>
+          <button class="btn-primary" onclick="createMember()">Ajouter</button>
+          <div id="mbMsg" class="msg"></div>
+        </div>
+        <div class="card"><h2>Mes membres</h2><div id="memberList"></div></div>
+      </div>
+
+      <div id="tab-plans" class="hidden">
+        <div class="card">
+          <h2>Ajouter une formule</h2>
+          <div class="grid2">
+            <div><label>Nom</label><input id="plName" placeholder="Hot Desk 10 jours" /></div>
+            <div><label>Prix (€/mois)</label><input id="plPrice" type="number" value="59" min="0" /></div>
+          </div>
+          <button class="btn-primary" onclick="createPlan()">Ajouter</button>
+          <div id="plMsg" class="msg"></div>
+        </div>
+        <div class="card"><h2>Mes formules</h2><div id="planList"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+// ============================================================
+// CONFIGURATION — À REMPLIR (les deux valeurs sont dans
+// Supabase → Settings (roue dentée) → API) :
+//   - "Project URL"  → SUPABASE_URL
+//   - "anon public"  → SUPABASE_ANON_KEY
+// La clé "anon" est conçue pour être publique : la sécurité des
+// données est assurée par les règles RLS créées dans la base.
+// ============================================================
+const SUPABASE_URL = "https://omrmdshufhkylgesmafn.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_QPOPnJO8U_ovu9PL4LGx7g_zTRaC-Ep";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let spaceId = null;
+let authMode = "signin";
+let plansCache = [];
+
+/* ---------------- AUTHENTIFICATION ---------------- */
+function toggleAuthMode() {
+  authMode = authMode === "signin" ? "signup" : "signin";
+  document.getElementById("authTitle").textContent = authMode === "signin" ? "Connexion" : "Créer un compte";
+  document.getElementById("authBtn").textContent = authMode === "signin" ? "Connexion" : "Créer mon compte";
+  document.getElementById("authSwitch").textContent = authMode === "signin" ? "Créer un compte" : "J'ai déjà un compte";
+  document.getElementById("nameField").classList.toggle("hidden", authMode === "signin");
+  hideMsg("authMsg");
+}
+
+async function submitAuth() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  if (!email || password.length < 6) return showMsg("authMsg", "Email valide et mot de passe de 6 caractères minimum requis.", true);
+  try {
+    if (authMode === "signup") {
+      const full_name = document.getElementById("fullName").value.trim();
+      const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name } } });
+      if (error) return showMsg("authMsg", error.message, true);
+      return showMsg("authMsg", "Compte créé ! Vérifiez votre boîte mail et cliquez sur le lien de confirmation, puis connectez-vous.", false);
+    }
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return showMsg("authMsg", error.message, true);
+  } catch (e) { showMsg("authMsg", e.message, true); }
+}
+
+async function logout() { await sb.auth.signOut(); location.reload(); }
+
+/* ---------------- DÉMARRAGE ---------------- */
+sb.auth.onAuthStateChange(async (event) => {
+  if (event === "SIGNED_IN") await startApp();
+});
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) await startApp(); else show("auth");
+})();
+
+async function startApp() {
+  show("app");
+  const { data: spaces } = await sb.from("spaces").select("id, name").limit(1);
+  if (!spaces || spaces.length === 0) {
+    document.getElementById("seedBox").classList.remove("hidden");
+  } else {
+    spaceId = spaces[0].id;
+    document.getElementById("spaceName").textContent = spaces[0].name;
+    document.getElementById("mainUI").classList.remove("hidden");
+    const d = new Date(); d.setDate(d.getDate() + 1);
+    document.getElementById("bkDate").value = d.toISOString().slice(0, 10);
+    await refreshAll();
+  }
+}
+
+/* ---------------- CRÉATION DE L'ESPACE DÉMO ---------------- */
+async function seedDemo() {
+  const btn = event.target; btn.disabled = true; btn.textContent = "Création en cours…";
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: space, error: e1 } = await sb.from("spaces")
+    .insert({ owner_id: user.id, name: "Mon Espace Coworking", slug: "demo-" + Date.now() }).select().single();
+  if (e1) { showMsg("seedMsg", e1.message, true); btn.disabled = false; btn.textContent = "Créer mon espace de démonstration"; return; }
+  spaceId = space.id;
+  const { data: floor } = await sb.from("floors").insert({ space_id: spaceId, name: "Rez-de-chaussée", position: 0 }).select().single();
+  await sb.from("resources").insert([
+    { space_id: spaceId, floor_id: floor.id, name: "Desk 1", kind: "desk", capacity: 1 },
+    { space_id: spaceId, floor_id: floor.id, name: "Desk 2", kind: "desk", capacity: 1 },
+    { space_id: spaceId, floor_id: floor.id, name: "Desk 3", kind: "desk", capacity: 1 },
+    { space_id: spaceId, floor_id: floor.id, name: "Desk 4", kind: "desk", capacity: 1 },
+    { space_id: spaceId, floor_id: floor.id, name: "Salle A", kind: "room", capacity: 8 },
+    { space_id: spaceId, floor_id: floor.id, name: "Salle B", kind: "room", capacity: 4 },
+    { space_id: spaceId, floor_id: floor.id, name: "Cabine 1", kind: "phone_booth", capacity: 1 }
+  ]);
+  await sb.from("plans").insert([
+    { space_id: spaceId, name: "Hot Desk 10 jours", price_cents: 5900, interval: "month", booking_credits: 10 },
+    { space_id: spaceId, name: "Full Time illimité", price_cents: 14900, interval: "month", booking_credits: 0 },
+    { space_id: spaceId, name: "Day Pass", price_cents: 1500, interval: "day", booking_credits: 1 }
+  ]);
+  await sb.from("members").insert([
+    { space_id: spaceId, email: "maria@exemple.com", full_name: "Maria Garcia", status: "active" },
+    { space_id: spaceId, email: "lucas@exemple.com", full_name: "Lucas Martin", status: "active" },
+    { space_id: spaceId, email: "sofia@exemple.com", full_name: "Sofia Lopez", status: "invited" }
+  ]);
+  showMsg("seedMsg", "Espace créé avec les données de démonstration !", false);
+  setTimeout(() => location.reload(), 900);
+}
+
+/* ---------------- NAVIGATION ONGLETS ---------------- */
+function switchTab(tab) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  ["bookings", "resources", "members", "plans"].forEach(t =>
+    document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab));
+}
+
+/* ---------------- RÉSERVATIONS ---------------- */
+async function createBooking() {
+  const memberId = document.getElementById("bkMember").value || null;
+  const resourceId = document.getElementById("bkResource").value;
+  const date = document.getElementById("bkDate").value;
+  const start = document.getElementById("bkStart").value;
+  const end = document.getElementById("bkEnd").value;
+  const note = document.getElementById("bkNote").value.trim() || null;
+  if (!resourceId || !date || !start || !end) return showMsg("bkMsg", "Ressource, date et horaires sont obligatoires.", true);
+  if (end <= start) return showMsg("bkMsg", "L'heure de fin doit être après l'heure de début.", true);
+  const { error } = await sb.from("bookings").insert({
+    space_id: spaceId, resource_id: resourceId, member_id: memberId,
+    starts_at: new Date(date + "T" + start + ":00").toISOString(),
+    ends_at: new Date(date + "T" + end + ":00").toISOString(),
+    status: "confirmed", note
+  });
+  if (error) {
+    if (error.code === "23P01") return showMsg("bkMsg", "Ce créneau est déjà réservé pour cette ressource. Choisissez un autre horaire.", true);
+    return showMsg("bkMsg", error.message, true);
+  }
+  showMsg("bkMsg", "Réservation confirmée ✓", false);
+  document.getElementById("bkNote").value = "";
+  loadBookings(); updateStats();
+}
+
+async function cancelBooking(id) {
+  if (!confirm("Annuler cette réservation ?")) return;
+  await sb.from("bookings").update({ status: "cancelled" }).eq("id", id);
+  loadBookings(); updateStats();
+}
+
+async function loadBookings() {
+  const now = new Date().toISOString();
+  const { data } = await sb.from("bookings")
+    .select("id, starts_at, ends_at, status, note, resource:resources(name, kind), member:members(full_name)")
+    .eq("space_id", spaceId).neq("status", "cancelled").gte("ends_at", now)
+    .order("starts_at", { ascending: true }).limit(50);
+  const el = document.getElementById("bookingList");
+  if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucune réservation à venir.</div>'; return; }
+  const kindLabel = { desk: "Desk", room: "Salle", phone_booth: "Cabine" };
+  el.innerHTML = data.map(b => `
+    <div class="row">
+      <div>
+        <b>${b.resource.name}</b> <span class="badge">${kindLabel[b.resource.kind] || ""}</span><br/>
+        <span class="muted">${new Date(b.starts_at).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}
+        → ${new Date(b.ends_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+        ${b.member ? "· " + b.member.full_name : ""}${b.note ? "· " + b.note : ""}</span>
+      </div>
+      <button class="btn-danger" onclick="cancelBooking('${b.id}')">Annuler</button>
+    </div>`).join("");
+}
+
+/* ---------------- RESSOURCES ---------------- */
+async function createResource() {
+  const name = document.getElementById("rsName").value.trim();
+  if (!name) return showMsg("rsMsg", "Le nom est obligatoire.", true);
+  const { error } = await sb.from("resources").insert({
+    space_id: spaceId, name,
+    kind: document.getElementById("rsKind").value,
+    capacity: parseInt(document.getElementById("rsCap").value) || 1
+  });
+  if (error) return showMsg("rsMsg", error.message, true);
+  showMsg("rsMsg", "Ressource ajoutée ✓", false);
+  document.getElementById("rsName").value = "";
+  loadResources();
+}
+
+async function loadResources() {
+  const { data } = await sb.from("resources").select("id, name, kind, capacity").eq("space_id", spaceId).order("name");
+  const sel = document.getElementById("bkResource");
+  sel.innerHTML = (data || []).map(r => `<option value="${r.id}">${r.name} (${r.kind === "room" ? "salle" : r.kind === "desk" ? "desk" : "cabine"}, ${r.capacity}p)</option>`).join("");
+  const kindLabel = { desk: "Desk", room: "Salle de réunion", phone_booth: "Cabine téléphonique" };
+  document.getElementById("resourceList").innerHTML = (data || []).map(r => `
+    <div class="row"><div><b>${r.name}</b><br/><span class="muted">${kindLabel[r.kind]} · ${r.capacity} personne(s)</span></div></div>`).join("")
+    || '<div class="empty">Aucune ressource.</div>';
+}
+
+/* ---------------- MEMBRES ---------------- */
+async function createMember() {
+  const full_name = document.getElementById("mbName").value.trim();
+  const email = document.getElementById("mbEmail").value.trim();
+  if (!full_name || !email) return showMsg("mbMsg", "Nom et email sont obligatoires.", true);
+  const { error } = await sb.from("members").insert({ space_id: spaceId, email, full_name, status: "active" });
+  if (error) return showMsg("mbMsg", error.message, true);
+  showMsg("mbMsg", "Membre ajouté ✓", false);
+  document.getElementById("mbName").value = ""; document.getElementById("mbEmail").value = "";
+  loadMembers();
+}
+
+async function loadMembers() {
+  const { data } = await sb.from("members").select("id, full_name, email, status, plan_id").eq("space_id", spaceId).order("full_name");
+  const sel = document.getElementById("bkMember");
+  sel.innerHTML = '<option value="">— Aucun (visiteur) —</option>' +
+    (data || []).filter(m => m.status === "active").map(m => `<option value="${m.id}">${m.full_name}</option>`).join("");
+  const planOptions = '<option value="">— Sans formule —</option>' +
+    plansCache.map(p => `<option value="${p.id}">${p.name} (${(p.price_cents / 100).toFixed(0)} €)</option>`).join("");
+  document.getElementById("memberList").innerHTML = (data || []).map(m => {
+    const statusBadge = m.status === "active"
+      ? '<span class="badge ok">actif</span>'
+      : '<span class="badge off">' + m.status + '</span>';
+    const statusBtn = m.status === "active"
+      ? `<button class="btn-small" onclick="setMemberStatus('${m.id}', 'paused')">Suspendre</button>`
+      : `<button class="btn-small" onclick="setMemberStatus('${m.id}', 'active')">Activer</button>`;
+    const planSelect = `<select style="max-width:170px;" onchange="setMemberPlan('${m.id}', this.value)">` +
+      planOptions.replace(`value="${m.plan_id || ""}"`, `value="${m.plan_id || ""}" selected`) + "</select>";
+    return `
+    <div class="row">
+      <div><b>${m.full_name}</b> ${statusBadge}<br/><span class="muted">${m.email}</span></div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        ${planSelect}
+        ${statusBtn}
+      </div>
+    </div>`;
+  }).join("") || '<div class="empty">Aucun membre.</div>';
+}
+
+async function setMemberStatus(id, status) {
+  const { error } = await sb.from("members").update({ status }).eq("id", id);
+  if (error) return showMsg("mbMsg", error.message, true);
+  loadMembers(); updateStats();
+}
+
+async function setMemberPlan(id, planId) {
+  const { error } = await sb.from("members").update({ plan_id: planId || null }).eq("id", id);
+  if (error) return showMsg("mbMsg", error.message, true);
+  showMsg("mbMsg", "Formule attribuée ✓", false);
+}
+
+/* ---------------- FORMULES ---------------- */
+async function createPlan() {
+  const name = document.getElementById("plName").value.trim();
+  if (!name) return showMsg("plMsg", "Le nom est obligatoire.", true);
+  const { error } = await sb.from("plans").insert({
+    space_id: spaceId, name,
+    price_cents: (parseFloat(document.getElementById("plPrice").value) || 0) * 100,
+    interval: "month", booking_credits: 0
+  });
+  if (error) return showMsg("plMsg", error.message, true);
+  showMsg("plMsg", "Formule ajoutée ✓", false);
+  document.getElementById("plName").value = "";
+  loadPlans();
+}
+
+async function loadPlans() {
+  const { data } = await sb.from("plans").select("id, name, price_cents, interval, booking_credits").eq("space_id", spaceId).order("price_cents");
+  plansCache = data || [];
+  document.getElementById("planList").innerHTML = (data || []).map(p => `
+    <div class="row"><div><b>${p.name}</b><br/>
+    <span class="muted">${(p.price_cents / 100).toFixed(2)} € / ${p.interval === "month" ? "mois" : p.interval === "day" ? "jour" : p.interval}
+    ${p.booking_credits === 0 ? "· illimité" : "· " + p.booking_credits + " crédits"}</span></div></div>`).join("")
+    || '<div class="empty">Aucune formule.</div>';
+}
+
+/* ---------------- STATISTIQUES ---------------- */
+async function updateStats() {
+  const local = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const startToday = new Date(local(new Date()) + "T00:00:00").toISOString();
+  const endToday = new Date(local(new Date()) + "T23:59:59").toISOString();
+  const { count: todayCount } = await sb.from("bookings").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId).neq("status", "cancelled").gte("starts_at", startToday).lte("starts_at", endToday);
+  const { count: memberCount } = await sb.from("members").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId).eq("status", "active");
+  const { count: resourceCount } = await sb.from("resources").select("id", { count: "exact", head: true })
+    .eq("space_id", spaceId);
+  document.getElementById("stToday").textContent = todayCount ?? 0;
+  document.getElementById("stMembers").textContent = memberCount ?? 0;
+  document.getElementById("stResources").textContent = resourceCount ?? 0;
+}
+
+/* ---------------- UTILITAIRES ---------------- */
+async function refreshAll() {
+  await loadPlans();
+  await Promise.all([loadResources(), loadMembers(), loadBookings(), updateStats()]);
+}
+function show(which) {
+  document.getElementById("auth").classList.toggle("hidden", which !== "auth");
+  document.getElementById("app").classList.toggle("hidden", which !== "app");
+}
+function showMsg(id, text, isError) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.remove("ok", "err");
+  el.classList.add(isError ? "err" : "ok");
+}
+function hideMsg(id) { document.getElementById(id).className = "msg"; }
+</script>
+</body>
+</html>
