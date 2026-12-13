@@ -1,1 +1,1 @@
--- Diagnostic final : webhook après déploiement complet
+-- Diagnostic 5 : vérification finale du webhook
