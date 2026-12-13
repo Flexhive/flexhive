@@ -108,7 +108,7 @@ jobs:
             raise notice 'TEST 3 : credits restaures a %', v_after;
           end
           $fn$;
-EOSQL
+          EOSQL
             echo "=== VERIFICATION ==="
             psql "$SUPABASE_DB_URL" -c "select tgname, tgenabled from pg_trigger where tgname = 'bookings_credit';" 2>&1
             psql "$SUPABASE_DB_URL" -c "select email, credits_remaining, status from members order by email;" 2>&1
