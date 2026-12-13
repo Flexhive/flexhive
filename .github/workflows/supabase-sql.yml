@@ -46,15 +46,17 @@ jobs:
             else
               AUTH="Authorization: Bearer $VERCEL_TOKEN"
               PROJECTS_JSON=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects?limit=100")
-              echo "$PROJECTS_JSON" | jq -r '.projects[]? | "projet: (.name) ((.id))"' | head -n 5
+              echo "--- Projets du compte (nom, id) ---"
+              echo "$PROJECTS_JSON" | jq -r '.projects[]? | [.name, .id] | @tsv' | head -n 5
               PID=$(echo "$PROJECTS_JSON" | jq -r '([.projects[]? | select((.name | ascii_downcase) | contains("flexhive"))] | first | .id) // empty')
               if [ -n "$PID" ]; then
-                echo "--- Variables d'environnement (nom -> environnements, jamais les valeurs) ---"
-                curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | "(.key) -> ((.target // []) | join(",")) [(.type)]"'
+                echo "--- Variables du projet (nom, environnements, type) ---"
+                curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | [.key, ((.target // []) | join(",")), .type] | @tsv'
               else
                 echo "Projet flexhive introuvable sur ce compte Vercel"
               fi
             fi
+            echo "fin du diagnostic vercel"
           } >> supabase/last-run.log
       - name: Archive result
         if: always()
@@ -64,4 +66,6 @@ jobs:
           git mv supabase/pending.sql supabase/executed.sql 2>/dev/null || true
           git add -A supabase/
           git commit -m "Supabase SQL run result" || echo "nothing to commit"
+          git fetch origin main || true
+          git rebase origin/main || true
           git push || echo "nothing to push"
