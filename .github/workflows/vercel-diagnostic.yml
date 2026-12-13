@@ -9,39 +9,19 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Reproduce webhook Supabase calls
+      - name: Fix service_role grants on plans and members
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== REPRODUCTION DES APPELS WEBHOOK (Supabase REST) ==="
-            AUTH="Authorization: Bearer $VERCEL_TOKEN"
-            PID="prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn"
-            ENVID=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | select(.key=="SUPABASE_SERVICE_ROLE_KEY") | .id' | head -n 1)
-            if [ -z "$ENVID" ]; then
-              echo "env SUPABASE_SERVICE_ROLE_KEY introuvable dans Vercel"
-            else
-              SKEY=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env/$ENVID?decrypt=true" | jq -r '.value // empty')
-              if [ -z "$SKEY" ]; then
-                echo "valeur non decryptable par ce token Vercel"
-              else
-                echo "cle service: ${#SKEY} caracteres, prefixe ${SKEY:0:3}"
-                SB="https://omrmdshufhkylgesmafn.supabase.co"
-                echo "--- 1. GET plans (name=eq.Day Pass) ---"
-                curl -s -m 20 -o /tmp/plans.json -w "HTTP %{http_code}\n" "$SB/rest/v1/plans?select=id&name=eq.Day%20Pass" -H "apikey: $SKEY" -H "Authorization: Bearer $SKEY"
-                head -c 600 /tmp/plans.json; echo ""
-                PLAN_ID=$(jq -r '.[0].id // empty' /tmp/plans.json 2>/dev/null)
-                echo "PLAN_ID extrait: ${PLAN_ID:-AUCUN}"
-                if [ -n "$PLAN_ID" ]; then
-                  echo "--- 2. PATCH membre (email ilike, comme le webhook) ---"
-                  curl -s -m 20 -o /tmp/patch.txt -w "HTTP %{http_code}\n" -X PATCH "$SB/rest/v1/members?email=ilike.flexhive-cowork.diving479%40passmail.net" -H "apikey: $SKEY" -H "Authorization: Bearer $SKEY" -H "Content-Type: application/json" -H "Prefer: return=minimal" -d "{\"plan_id\":\"$PLAN_ID\"}"
-                  head -c 300 /tmp/patch.txt; echo ""
-                fi
-              fi
-            fi
-          } > /tmp/repro.log 2>&1 || true
-          BODY=$(jq -Rs '{body: .}' /tmp/repro.log 2>/dev/null || echo '{"body":"repro indisponible"}')
+            echo "=== CORRECTION DES DROITS service_role ==="
+            psql "$SUPABASE_DB_URL" -c "GRANT SELECT ON public.plans TO service_role;" 2>&1
+            psql "$SUPABASE_DB_URL" -c "GRANT SELECT, UPDATE ON public.members TO service_role;" 2>&1
+            echo "--- verification des privileges ---"
+            psql "$SUPABASE_DB_URL" -c "select grantee, table_name, privilege_type from information_schema.role_table_grants where grantee in ('service_role','anon','authenticated') and table_name in ('plans','members') order by table_name, grantee, privilege_type;" 2>&1
+          } > /tmp/grants.log || true
+          BODY=$(jq -Rs '{body: .}' /tmp/grants.log 2>/dev/null || echo '{"body":"grants log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
       - name: Check members table
         if: always()
