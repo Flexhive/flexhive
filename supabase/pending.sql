@@ -1,1 +1,1 @@
--- Troisième diagnostic : après déploiement terminé
+-- Diagnostic final : webhook après déploiement complet
