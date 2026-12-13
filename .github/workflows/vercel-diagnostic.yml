@@ -9,8 +9,53 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping
+      - name: Migration factures + verification
         env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d '{"body":"ping run OK"}' || true
+          echo "=== MIGRATION MODULE FACTURES ===" > /tmp/out.log
+          psql "$DB_URL" <<'EOSQL' >> /tmp/out.log 2>&1
+          create table if not exists public.payments (
+            id uuid primary key default gen_random_uuid(),
+            space_id uuid not null references public.spaces(id) on delete cascade,
+            member_email text not null,
+            description text,
+            amount_cents integer not null default 0,
+            currency text not null default 'eur',
+            stripe_session text,
+            invoice_number text,
+            invoice_date date,
+            created_at timestamptz not null default now()
+          );
+          alter table public.spaces add column if not exists legal_name text;
+          alter table public.spaces add column if not exists legal_address text;
+          alter table public.spaces add column if not exists siret text;
+          alter table public.spaces add column if not exists vat_rate numeric not null default 0;
+          alter table public.payments enable row level security;
+          drop policy if exists "payments_owner_select" on public.payments;
+          create policy "payments_owner_select" on public.payments for select using (exists (select 1 from public.spaces s where s.id = space_id and s.owner_id = auth.uid()));
+          drop policy if exists "payments_owner_insert" on public.payments;
+          create policy "payments_owner_insert" on public.payments for insert with check (exists (select 1 from public.spaces s where s.id = space_id and s.owner_id = auth.uid()));
+          drop policy if exists "payments_owner_update" on public.payments;
+          create policy "payments_owner_update" on public.payments for update using (exists (select 1 from public.spaces s where s.id = space_id and s.owner_id = auth.uid()));
+          drop policy if exists "spaces_owner_update" on public.spaces;
+          create policy "spaces_owner_update" on public.spaces for update using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+          grant select, insert, update on public.payments to service_role;
+          insert into public.payments (space_id, member_email, description, amount_cents, currency, stripe_session)
+          select m.space_id, m.email, 'Day Pass (paiement test du 13/12/2026)', 1500, 'eur', 'rattrapage-20261213'
+          from public.members m
+          where m.email ilike 'flexhive-cowork.diving479%'
+            and not exists (select 1 from public.payments p where p.stripe_session = 'rattrapage-20261213');
+          EOSQL
+          echo "=== VERIF BASE ===" >> /tmp/out.log
+          psql "$DB_URL" -c "select member_email, description, amount_cents, invoice_number from public.payments order by created_at;" >> /tmp/out.log 2>&1
+          psql "$DB_URL" -c "select column_name from information_schema.columns where table_name = 'spaces' and column_name in ('legal_name','legal_address','siret','vat_rate');" >> /tmp/out.log 2>&1
+          echo "=== LIVE /app.html ===" >> /tmp/out.log
+          curl -s -m 20 "https://flexhive.io/app.html" -o /tmp/app.html -w "HTTP %{http_code}\n" >> /tmp/out.log 2>&1
+          echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app.html | head -1)" >> /tmp/out.log 2>&1
+          echo "tab factures: $(grep -c 'tab-invoices' /tmp/app.html)" >> /tmp/out.log 2>&1
+          echo "=== LIVE /api/stripe-webhook ===" >> /tmp/out.log
+          curl -s -m 20 -X POST "https://flexhive.io/api/stripe-webhook" -o /dev/null -w "HTTP %{http_code} (400 attendu)\n" >> /tmp/out.log 2>&1
+          BODY=$(jq -n --rawfile b /tmp/out.log '{body: $b}')
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
