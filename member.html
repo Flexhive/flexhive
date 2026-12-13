@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Portail Membre v2.6 -->
+<!-- Flexhive Portail Membre v2.7 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -141,12 +141,13 @@
       <div class="card">
         <h2>Nouvelle réservation</h2>
         <p class="muted" id="bkCredits" style="margin:0 0 6px;"></p>
-        <label>Date</label><input id="bkDate" type="date" />
-        <label>Ressource</label><select id="bkResource"></select>
+        <label>Date</label><input id="bkDate" type="date" onchange="updateBookingCost()" />
+        <label>Ressource</label><select id="bkResource" onchange="updateBookingCost()"></select>
         <div class="grid2">
-          <div><label>Début</label><input id="bkStart" type="time" value="09:00" /></div>
-          <div><label>Fin</label><input id="bkEnd" type="time" value="17:00" /></div>
+          <div><label>Début</label><input id="bkStart" type="time" value="09:00" oninput="updateBookingCost()" /></div>
+          <div><label>Fin</label><input id="bkEnd" type="time" value="17:00" oninput="updateBookingCost()" /></div>
         </div>
+        <p class="muted" id="bkCost" style="margin:8px 0 0;"></p>
         <button class="btn-primary" onclick="createBooking()">Réserver</button>
         <div id="bkMsg" class="msg"></div>
       </div>
@@ -172,6 +173,8 @@ const SUPABASE_ANON_KEY = "sb_publishable_QPOPnJO8U_ovu9PL4LGx7g_zTRaC-Ep";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let me = null; // ma fiche membre
+let resourcesCache = [];
+let myPlanCredits = 0;
 
 /* ---------------- CONNEXION ---------------- */
 function setAuthTab(tab) {
@@ -293,7 +296,7 @@ async function createBooking() {
   });
   if (error) {
     if (error.code === "23P01") return showMsg("bkMsg", "Ce créneau est déjà réservé pour cette ressource. Choisissez un autre horaire.", true);
-    if (error.message && error.message.indexOf("Crédits épuisés") !== -1) return showMsg("bkMsg", "Crédits épuisés — rachetez une passe dans « Nos formules » ci-dessus pour réserver.", true);
+    if (error.message && (error.message.indexOf("Crédits épuisés") !== -1 || error.message.indexOf("Crédits insuffisants") !== -1)) return showMsg("bkMsg", error.message + " Rachetez une passe dans « Nos formules » ci-dessus.", true);
     return showMsg("bkMsg", error.message, true);
   }
   const before = (typeof me.credits_remaining === "number") ? me.credits_remaining : null;
@@ -313,7 +316,7 @@ async function loadHistory() {
     .order("starts_at", { ascending: false }).limit(10);
   const el = document.getElementById("pastList");
   if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucun historique pour le moment.</div>'; return; }
-  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧", parking: "🅿️", locker: "🔐", event_space: "🎪" };
   el.innerHTML = data.map(b => `
     <div class="row">
       <div>
@@ -339,8 +342,8 @@ async function loadBookings() {
     .order("starts_at", { ascending: true });
   const el = document.getElementById("bookingList");
   if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucune réservation à venir. Réservez votre place !</div>'; return; }
-  const kindLabel = { desk: "Desk", room: "Salle", phone_booth: "Cabine" };
-  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
+  const kindLabel = { desk: "Desk", room: "Salle", phone_booth: "Cabine", parking: "Parking", locker: "Casier", event_space: "Événement" };
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧", parking: "🅿️", locker: "🔐", event_space: "🎪" };
   el.innerHTML = data.map(b => `
     <div class="row">
       <div>
@@ -363,19 +366,38 @@ async function refreshCredits() {
   }
 }
 
+/* ---------------- ESTIMATION DU COUT ---------------- */
+function updateBookingCost() {
+  const el = document.getElementById("bkCost");
+  if (!el || !me) return;
+  const r = (resourcesCache || []).find(x => String(x.id) === String(document.getElementById("bkResource").value));
+  const date = document.getElementById("bkDate").value;
+  const start = document.getElementById("bkStart").value;
+  const end = document.getElementById("bkEnd").value;
+  if (!r || !date || !start || !end || end <= start) { el.textContent = ""; return; }
+  if (!myPlanCredits) { el.textContent = ""; return; }
+  const hours = Math.max(1, Math.ceil((new Date(date + "T" + end + ":00") - new Date(date + "T" + start + ":00")) / 3600000));
+  const rate = r.credits_per_hour || 0;
+  const cost = rate > 0 ? hours * rate : 1;
+  el.textContent = "Coût : " + cost + " crédit" + (cost > 1 ? "s" : "") + " — il vous en reste " + (me.credits_remaining || 0) + ".";
+}
+
 /* ---------------- RESSOURCES & FORMULE ---------------- */
 async function loadResources() {
-  const { data } = await sb.from("resources").select("id, name, kind, capacity").eq("space_id", me.space_id).order("name");
+  const { data } = await sb.from("resources").select("id, name, kind, capacity, credits_per_hour").eq("space_id", me.space_id).order("name");
+  resourcesCache = data || [];
   const sel = document.getElementById("bkResource");
-  const kindLabel = { desk: "desk", room: "salle", phone_booth: "cabine" };
-  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧" };
+  const kindLabel = { desk: "desk", room: "salle", phone_booth: "cabine", parking: "parking", locker: "casier", event_space: "événement" };
+  const kindEmoji = { desk: "🪑", room: "🤝", phone_booth: "🎧", parking: "🅿️", locker: "🔐", event_space: "🎪" };
   sel.innerHTML = (data || []).map(r =>
     `<option value="${r.id}">${kindEmoji[r.kind] || ""} ${r.name} (${kindLabel[r.kind] || r.kind}, ${r.capacity}p)</option>`).join("");
+  updateBookingCost();
 }
 
 async function loadPlan() {
   const { data: plans } = await sb.from("plans").select("id, name, price_cents, interval, booking_credits").eq("space_id", me.space_id);
   const plan = (plans || []).find(p => me.plan_id && p.id === me.plan_id);
+  myPlanCredits = plan ? (plan.booking_credits || 0) : 0;
   if (plan) {
     document.getElementById("planName").textContent = plan.name;
     document.getElementById("planDesc").textContent =
@@ -396,6 +418,7 @@ async function loadPlan() {
       bkEl.textContent = "";
     }
   }
+  updateBookingCost();
 }
 
 /* ---------------- UTILITAIRES ---------------- */
