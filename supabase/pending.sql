@@ -1,1 +1,1 @@
--- Diagnostic 7 : webhook v1.3 déployé ?
+-- Diagnostic 8 : lecture complète via le journal
