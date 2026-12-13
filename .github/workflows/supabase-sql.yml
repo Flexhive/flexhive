@@ -5,12 +5,14 @@ on:
     paths: ['supabase/pending.sql', '.github/workflows/supabase-sql.yml']
 permissions:
   contents: write
+  issues: write
 jobs:
   run-sql:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Execute pending.sql
+        id: sql
         run: |
           if [ ! -f supabase/pending.sql ]; then echo "No pending SQL"; exit 0; fi
           set +e
@@ -19,6 +21,7 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Webhook diagnostic
+        id: webhook
         if: always()
         run: |
           {
@@ -34,6 +37,7 @@ jobs:
             head -c 300 /tmp/post.txt 2>/dev/null; echo ""
           } >> supabase/last-run.log
       - name: Vercel environment diagnostic
+        id: vercel
         if: always()
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -58,6 +62,20 @@ jobs:
             fi
             echo "fin du diagnostic vercel"
           } >> supabase/last-run.log
+      - name: Publish result to journal
+        id: publish
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo ""
+            echo "=== ETAPES ==="
+            echo "sql: ${{ steps.sql.conclusion }}, webhook: ${{ steps.webhook.conclusion }}, vercel: ${{ steps.vercel.conclusion }}"
+          } >> supabase/last-run.log
+          BODY=$(jq -Rs '{body: .}' supabase/last-run.log 2>/dev/null || echo '{"body":"log indisponible"}')
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" > /tmp/comment.json
+          echo "reponse commentaire:"; head -c 200 /tmp/comment.json
       - name: Archive result
         if: always()
         run: |
