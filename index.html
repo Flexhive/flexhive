@@ -53,7 +53,7 @@
   @keyframes fadeUp { from { opacity:0; transform:translateY(26px); } to { opacity:1; transform:none; } }
   @keyframes floaty { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
   .reveal { animation:fadeUp .7s cubic-bezier(.2,.7,.3,1) both; }
-  .d1 { animation-delay:.05s; } .d2 { animation-delay:.14s; } .d3 { animation-delay:.23s; } .d4 { animation-delay:.32s; }
+  .d1 { animation-delay:.05s; } .d2 { animation-delay:.14s; } .d3 { animation-delay:.23s; } .d4 { animation-delay:.32s; } .d5 { animation-delay:.41s; } .d6 { animation-delay:.5s; }
   @media (prefers-reduced-motion:reduce) { .reveal, .phone { animation:none !important; } }
 
   /* Header */
@@ -75,16 +75,19 @@
   /* Hero */
   .hero { text-align:center; padding:72px 22px 56px; }
   .chip { display:inline-flex; align-items:center; gap:8px; background:var(--honey-soft); border:1px solid #fde68a; color:var(--honey-3); font-size:13.5px; font-weight:600; padding:7px 16px; border-radius:999px; margin-bottom:22px; }
-  .hero h1 { font-size:44px; line-height:1.12; letter-spacing:-0.03em; font-weight:800; margin-bottom:18px; }
+  .hero h1 { font-size:clamp(34px, 5.2vw, 60px); line-height:1.07; letter-spacing:-0.03em; font-weight:800; margin-bottom:18px; }
   .grad-text { background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .hero .sub { font-size:19px; color:var(--body); max-width:660px; margin:0 auto 30px; font-weight:500; }
   .hero .ctas { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
   .trust { display:flex; gap:18px; justify-content:center; flex-wrap:wrap; margin-top:22px; font-size:14px; color:var(--muted); font-weight:500; }
   .trust span::before { content:"✓ "; color:var(--ok); font-weight:800; }
-  @media (max-width:640px){ .hero { padding-top:52px; } .hero h1 { font-size:31px; } .hero .sub { font-size:16.5px; } }
+  @media (max-width:640px){ .hero { padding-top:52px; } .hero .sub { font-size:16.5px; } }
 
   /* Maquettes */
-  .mockups { display:flex; gap:26px; justify-content:center; align-items:flex-end; margin-top:52px; flex-wrap:wrap; }
+  .mockups { display:flex; gap:26px; justify-content:center; align-items:flex-end; margin-top:52px; flex-wrap:wrap; position:relative; }
+  .mockups::before { content:""; position:absolute; inset:-70px 8% -36px; background:radial-gradient(ellipse at center, rgba(245,158,11,0.18), transparent 65%); z-index:-1; filter:blur(12px); }
+  @keyframes liveRow { 0% { opacity:0; transform:translateY(8px); } 8%,78% { opacity:1; transform:none; } 88%,100% { opacity:0; transform:translateY(8px); } }
+  .m-row.new { animation:liveRow 7s ease-in-out infinite; }
   .browser { width:min(540px, 100%); background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow-lg); overflow:hidden; text-align:left; }
   .browser .bar { display:flex; align-items:center; gap:6px; padding:11px 14px; border-bottom:1px solid var(--line); background:var(--cream); }
   .dot { width:10px; height:10px; border-radius:50%; }
@@ -112,13 +115,19 @@
 
   /* Sections */
   section { padding:56px 0; }
-  h2 { font-size:32px; text-align:center; margin-bottom:10px; letter-spacing:-0.02em; font-weight:800; }
+  h2 { font-size:clamp(26px, 3.6vw, 40px); line-height:1.15; text-align:center; margin-bottom:10px; letter-spacing:-0.025em; font-weight:800; }
   .section-sub { text-align:center; color:var(--body); margin-bottom:38px; font-size:17px; font-weight:500; }
 
   /* Fonctionnalités */
-  .features { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
-  @media (max-width:860px){ .features { grid-template-columns:repeat(2,1fr); } }
-  @media (max-width:500px){ .features { grid-template-columns:1fr; } }
+  .features { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .feature.big { grid-column:span 2; }
+  @media (max-width:860px){ .features { grid-template-columns:repeat(2,1fr); } .feature.big { grid-column:span 2; } }
+  @media (max-width:620px){ .features { grid-template-columns:1fr; } .feature.big { grid-column:auto; } }
+  .mini-cal { margin-top:16px; background:var(--cream); border:1px solid var(--line); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
+  .mini-row { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:var(--body); font-weight:500; }
+  .mini-row b { font-size:10.5px; padding:2px 9px; border-radius:999px; font-weight:700; }
+  .mini-row b.ok { background:#ecfdf5; color:var(--ok); }
+  .mini-row b.busy { background:var(--honey-soft); color:var(--honey-3); }
   .feature { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:var(--shadow-sm); transition:transform .2s ease, box-shadow .2s ease; }
   .feature:hover { transform:translateY(-5px); box-shadow:var(--shadow-md); }
   .f-ico { width:50px; height:50px; border-radius:15px; background:var(--honey-soft); display:grid; place-items:center; font-size:25px; margin-bottom:14px; }
@@ -211,8 +220,8 @@
 
 <div class="hero wrap">
   <div class="chip reveal d1">✨ Portail membre inclus dans toutes les offres</div>
-  <h1 class="reveal d1">La gestion de votre espace<br/>de coworking, <span class="grad-text">enfin simple.</span></h1>
-  <p class="sub reveal d2">Réservations, ressources, membres, formules et portail client : tout dans un outil unique. Vos membres réservent seuls, vous gardez le contrôle. Sans rien installer.</p>
+  <h1 class="reveal d1">Vos membres réservent seuls.<br/><span class="grad-text">Vous gardez le contrôle.</span></h1>
+  <p class="sub reveal d2">Flexhive est le logiciel de gestion d'espace de coworking pensé pour les espaces indépendants : réservations, formules, paiement en ligne et portail membre, sans rien installer.</p>
   <div class="ctas reveal d3">
     <a class="btn btn-primary btn-lg" href="/app.html">Essayer gratuitement</a>
     <a class="btn btn-ghost btn-lg" href="#tarifs">Voir les tarifs</a>
@@ -239,6 +248,7 @@
           <div class="t">📅 Réservations à venir</div>
           <div class="m-row"><span>🪑 Desk 2 · Marie · 13 déc. 9h–17h</span><span class="m-badge">confirmé</span></div>
           <div class="m-row"><span>🤝 Salle A · Lucas · 14 déc. 14h–16h</span><span class="m-badge">confirmé</span></div>
+          <div class="m-row new"><span>🎧 Cabine 1 · Sofia · 15 déc. 10h–11h</span><span class="m-badge">confirmé</span></div>
         </div>
         <div class="m-btn">Nouvelle réservation</div>
       </div>
@@ -263,10 +273,19 @@
   <h2 class="reveal">Tout ce qu'il faut, rien de superflu</h2>
   <p class="section-sub reveal">Conçu avec des gérants d'espaces, pour des gérants d'espaces.</p>
   <div class="features">
-    <div class="feature reveal d1"><div class="f-ico">📅</div><h3>Réservations sans conflit</h3><p>Desks, salles, cabines : impossible de double-réserver un créneau, la base de données elle-même l'empêche.</p></div>
+    <div class="feature big reveal d1">
+      <div class="f-ico">📅</div><h3>Réservations sans conflit</h3>
+      <p>Desks, salles, cabines : impossible de double-réserver un créneau, la base de données elle-même l'empêche.</p>
+      <div class="mini-cal" aria-hidden="true">
+        <div class="mini-row"><span>🪑 Desk 2 · 9h–17h</span><b class="ok">libre</b></div>
+        <div class="mini-row"><span>🤝 Salle A · 14h–16h</span><b class="busy">réservé</b></div>
+        <div class="mini-row"><span>🎧 Cabine 1 · 10h–11h</span><b class="busy">réservé</b></div>
+      </div>
+    </div>
     <div class="feature reveal d2"><div class="f-ico">🐝</div><h3>Portail membre dédié</h3><p>Vos membres se connectent avec leur email, voient leur formule et réservent en totale autonomie.</p></div>
     <div class="feature reveal d3"><div class="f-ico">💳</div><h3>Formules & paiement</h3><p>Hot desk, full time, day pass : définissez vos formules et encaissez les paiements en ligne.</p></div>
     <div class="feature reveal d4"><div class="f-ico">🔒</div><h3>Données isolées</h3><p>Chaque espace est étanche : vos membres ne voient que leur espace, jamais celui des autres.</p></div>
+  </div>
   </div>
 </section>
 
@@ -519,6 +538,8 @@
     <details class="reveal d2"><summary>Mes membres doivent-ils installer une application ?</summary><p>Non plus. Ils ouvrent une simple page web avec leur email, se connectent avec un lien magique ou un mot de passe, et réservent.</p></details>
     <details class="reveal d3"><summary>Mes données et celles de mes membres sont-elles protégées ?</summary><p>Oui. Chaque espace est isolé par des règles de sécurité au niveau de la base de données : un membre d'un autre espace ne peut même pas savoir que le vôtre existe.</p></details>
     <details class="reveal d4"><summary>Puis-je arrêter quand je veux ?</summary><p>Oui, les abonnements sont sans engagement. Vous pouvez arrêter à tout moment et vos données restent exportables.</p></details>
+    <details class="reveal d5"><summary>À qui s'adresse Flexhive ?</summary><p>Aux gérants d'espaces de coworking indépendants (de 5 à 50 places et plus), aux cafés-coworking hybrides et aux espaces en croissance qui veulent un outil simple, sans formation.</p></details>
+    <details class="reveal d6"><summary>Combien coûte Flexhive ?</summary><p>L'offre Essentiel démarre à 29 €/mois et l'offre Pro à 79 €/mois, sans engagement. L'essai est gratuit et sans carte bancaire.</p></details>
   </div>
 </section>
 
