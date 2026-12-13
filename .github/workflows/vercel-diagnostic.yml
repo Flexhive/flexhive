@@ -33,3 +33,40 @@ jobs:
           fi
           BODY=$(jq -Rs '{body: .}' $REPORT)
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY"
+      - name: Webhook check
+        if: always()
+        run: |
+          {
+            echo "=== WEBHOOK CHECK ==="
+            echo "--- GET (attendu 405) ---"
+            curl -s -m 20 -o /tmp/get.txt -w "HTTP %{http_code}
+" https://flexhive.io/api/stripe-webhook || echo "curl failed"
+            head -c 300 /tmp/get.txt 2>/dev/null; echo ""
+            echo "--- POST sans signature (400 = secret ok, 500 = absent) ---"
+            curl -s -m 20 -o /tmp/post.txt -w "HTTP %{http_code}
+" -X POST https://flexhive.io/api/stripe-webhook -H "content-type: application/json" -d '{"diagnostic":true}' || echo "curl failed"
+            head -c 300 /tmp/post.txt 2>/dev/null; echo ""
+          } > /tmp/webhook.log
+      - name: Publish webhook result
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BODY=$(jq -Rs '{body: .}' /tmp/webhook.log 2>/dev/null || echo '{"body":"webhook log indisponible"}')
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
+      - name: Check members table
+        if: always()
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          {
+            echo "=== MEMBRES (email, plan_id, status) ==="
+            psql "$SUPABASE_DB_URL" -c "select email, plan_id, status from members order by email;" 2>&1
+          } > /tmp/members.log || true
+      - name: Publish members result
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BODY=$(jq -Rs '{body: .}' /tmp/members.log 2>/dev/null || echo '{"body":"members log indisponible"}')
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
