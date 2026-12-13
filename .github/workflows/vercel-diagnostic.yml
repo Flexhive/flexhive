@@ -9,22 +9,8 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Check live P1 pages
+      - name: Ping
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          {
-            echo "=== LIVE /app.html ==="
-            curl -s -m 30 -o /tmp/app.html -w "HTTP %{http_code}\n" https://flexhive.io/app.html
-            echo "version: $(grep -o 'Opérateur v[0-9.]*' /tmp/app.html | head -1)"
-            echo "kinds parking: $(grep -c 'parking' /tmp/app.html)"
-            echo "champ credits/heure: $(grep -c 'rsCredits' /tmp/app.html)"
-            echo "=== LIVE /member.html ==="
-            curl -s -m 30 -o /tmp/m.html -w "HTTP %{http_code}\n" https://flexhive.io/member.html
-            echo "version: $(grep -o 'Portail Membre v[0-9.]*' /tmp/m.html | head -1)"
-            echo "updateBookingCost: $(grep -c 'updateBookingCost' /tmp/m.html)"
-            echo "ligne bkCost: $(grep -c 'bkCost' /tmp/m.html)"
-            echo "kinds locker: $(grep -c 'locker' /tmp/m.html)"
-          } > /tmp/diagnostic.log 2>&1 || true
-          BODY=$(jq -Rs '{body: .}' /tmp/diagnostic.log 2>/dev/null || echo '{"body":"log indisponible"}')
-          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
+          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d '{"body":"ping run OK"}' || true
