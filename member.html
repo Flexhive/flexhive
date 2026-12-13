@@ -114,6 +114,7 @@
       <div class="card">
         <h2>Nos formules</h2>
         <p class="muted" style="margin-bottom:6px;">Choisissez votre formule et payez en ligne en toute sécurité.</p>
+        <p class="muted" id="planGuard" style="display:none; margin-bottom:6px;">Une formule est déjà active sur votre compte. Pour la changer ou en racheter, contactez votre espace.</p>
         <div id="planShop"></div>
       </div>
       <div class="card">
@@ -238,11 +239,18 @@ async function loadPlans() {
     const price = (p.price_cents / 100).toFixed(0);
     const period = p.interval === "month" ? "€ / mois" : p.interval === "day" ? "€ / jour" : "€";
     const mine = me.plan_id === p.id ? ' <span class="badge">Ma formule</span>' : "";
-    const btn = p.stripe_link
-      ? `<a class="btn-primary" style="display:block; text-align:center; text-decoration:none; padding:10px 18px; width:auto; margin-top:0;" href="${p.stripe_link}?prefilled_email=${encodeURIComponent(me.email)}" target="_blank" rel="noopener">Choisir · ${price} ${period}</a>`
-      : `<span class="muted">${price} ${period}</span>`;
+    let btn;
+    if (me.plan_id) {
+      btn = '<span class="muted">Contactez votre espace</span>';
+    } else if (p.stripe_link) {
+      btn = `<a class="btn-primary" style="display:block; text-align:center; text-decoration:none; padding:10px 18px; width:auto; margin-top:0;" href="${p.stripe_link}?prefilled_email=${encodeURIComponent(me.email)}" target="_blank" rel="noopener">Choisir · ${price} ${period}</a>`;
+    } else {
+      btn = `<span class="muted">${price} ${period}</span>`;
+    }
     return `<div class="row"><div><b>${p.name}</b>${mine}<br/><span class="muted">${price} ${period}</span></div>${btn}</div>`;
   }).join("");
+  const guard = document.getElementById("planGuard");
+  if (guard) guard.style.display = me.plan_id ? "block" : "none";
 }
 
 /* ---------------- RÉSERVATIONS ---------------- */
