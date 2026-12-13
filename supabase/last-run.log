@@ -1,12 +1,5 @@
-UPDATE 3
-=== CONTRAINTES TABLE MEMBERS ===
-          conname           |                                        pg_get_constraintdef                                        
-----------------------------+----------------------------------------------------------------------------------------------------
- members_pkey               | PRIMARY KEY (id)
- members_plan_id_fkey       | FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE SET NULL
- members_space_id_email_key | UNIQUE (space_id, email)
- members_space_id_fkey      | FOREIGN KEY (space_id) REFERENCES spaces(id) ON DELETE CASCADE
- members_status_check       | CHECK ((status = ANY (ARRAY['invited'::text, 'active'::text, 'paused'::text, 'cancelled'::text])))
-(5 rows)
-
+ALTER TABLE
+UPDATE 1
+UPDATE 1
+UPDATE 1
 exit_code=0
