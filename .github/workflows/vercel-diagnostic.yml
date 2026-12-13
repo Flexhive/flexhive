@@ -1,21 +1,45 @@
-name: Vercel diagnostic
+name: Flexhive diagnostics
 on:
   push:
     branches: [main]
-    paths: ['diagnostics/vercel.txt']
 permissions:
   issues: write
 jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Query Vercel API and publish to journal issue
+      - uses: actions/checkout@v4
+      - name: Run pending SQL if present
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -f supabase/pending.sql ]; then
+            psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=0 -f supabase/pending.sql > /tmp/sql.log 2>&1
+            echo "psql_exit=$?" >> /tmp/sql.log
+          else
+            echo "no pending.sql" > /tmp/sql.log
+          fi
+      - name: Check webhook and Vercel, publish to journal issue
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           REPORT=/tmp/report.txt
-          echo "=== VERCEL DIAGNOSTIC ===" > $REPORT
+          echo "=== SUPABASE SQL ===" > $REPORT
+          head -c 4000 /tmp/sql.log >> $REPORT 2>/dev/null || true
+          echo "" >> $REPORT
+          echo "=== WEBHOOK DIAGNOSTIC ===" >> $REPORT
+          echo "--- GET (attendu: 405 si déployé) ---" >> $REPORT
+          curl -s -m 20 -o /tmp/get.txt -w "HTTP %{http_code}
+" https://flexhive.io/api/stripe-webhook >> $REPORT || echo "curl failed" >> $REPORT
+          head -c 300 /tmp/get.txt >> $REPORT 2>/dev/null || true
+          echo "" >> $REPORT
+          echo "--- POST sans signature (400 = secret configuré, 500 = non configuré) ---" >> $REPORT
+          curl -s -m 20 -o /tmp/post.txt -w "HTTP %{http_code}
+" -X POST https://flexhive.io/api/stripe-webhook -H "content-type: application/json" -d '{"diagnostic":true}' >> $REPORT || echo "curl failed" >> $REPORT
+          head -c 300 /tmp/post.txt >> $REPORT 2>/dev/null || true
+          echo "" >> $REPORT
+          echo "=== VERCEL DIAGNOSTIC ===" >> $REPORT
           if [ -z "$VERCEL_TOKEN" ]; then
             echo "VERCEL_TOKEN absent des secrets GitHub" >> $REPORT
           else
