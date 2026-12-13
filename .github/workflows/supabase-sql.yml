@@ -2,17 +2,15 @@ name: Supabase SQL runner
 on:
   push:
     branches: [main]
-    paths: ['supabase/pending.sql', '.github/workflows/supabase-sql.yml']
+    paths: ['supabase/pending.sql']
 permissions:
   contents: write
-  issues: write
 jobs:
   run-sql:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Execute pending.sql
-        id: sql
         run: |
           if [ ! -f supabase/pending.sql ]; then echo "No pending SQL"; exit 0; fi
           set +e
@@ -21,7 +19,6 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       - name: Webhook diagnostic
-        id: webhook
         if: always()
         run: |
           {
@@ -36,46 +33,6 @@ jobs:
 " -X POST https://flexhive.io/api/stripe-webhook -H "content-type: application/json" -d '{"diagnostic":true}' || echo "curl failed"
             head -c 300 /tmp/post.txt 2>/dev/null; echo ""
           } >> supabase/last-run.log
-      - name: Vercel environment diagnostic
-        id: vercel
-        if: always()
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          {
-            echo ""
-            echo "=== VERCEL DIAGNOSTIC ==="
-            if [ -z "$VERCEL_TOKEN" ]; then
-              echo "VERCEL_TOKEN absent des secrets GitHub"
-            else
-              AUTH="Authorization: Bearer $VERCEL_TOKEN"
-              PROJECTS_JSON=$(curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects?limit=100")
-              echo "--- Projets du compte (nom, id) ---"
-              echo "$PROJECTS_JSON" | jq -r '.projects[]? | [.name, .id] | @tsv' | head -n 5
-              PID=$(echo "$PROJECTS_JSON" | jq -r '([.projects[]? | select((.name | ascii_downcase) | contains("flexhive"))] | first | .id) // empty')
-              if [ -n "$PID" ]; then
-                echo "--- Variables du projet (nom, environnements, type) ---"
-                curl -s -m 20 -H "$AUTH" "https://api.vercel.com/v9/projects/$PID/env?limit=100" | jq -r '.envs[]? | [.key, ((.target // []) | join(",")), .type] | @tsv'
-              else
-                echo "Projet flexhive introuvable sur ce compte Vercel"
-              fi
-            fi
-            echo "fin du diagnostic vercel"
-          } >> supabase/last-run.log
-      - name: Publish result to journal
-        id: publish
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          {
-            echo ""
-            echo "=== ETAPES ==="
-            echo "sql: ${{ steps.sql.conclusion }}, webhook: ${{ steps.webhook.conclusion }}, vercel: ${{ steps.vercel.conclusion }}"
-          } >> supabase/last-run.log
-          BODY=$(jq -Rs '{body: .}' supabase/last-run.log 2>/dev/null || echo '{"body":"log indisponible"}')
-          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" > /tmp/comment.json
-          echo "reponse commentaire:"; head -c 200 /tmp/comment.json
       - name: Archive result
         if: always()
         run: |
@@ -84,6 +41,4 @@ jobs:
           git mv supabase/pending.sql supabase/executed.sql 2>/dev/null || true
           git add -A supabase/
           git commit -m "Supabase SQL run result" || echo "nothing to commit"
-          git fetch origin main || true
-          git rebase origin/main || true
           git push || echo "nothing to push"
