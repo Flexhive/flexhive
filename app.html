@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Opérateur v2.2 -->
+<!-- Flexhive Opérateur v2.3 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -156,12 +156,12 @@
           <div class="grid2">
             <div><label>Nom</label><input id="rsName" placeholder="Desk 5" /></div>
             <div><label>Type</label>
-              <select id="rsKind"><option value="desk">Desk</option><option value="room">Salle de réunion</option><option value="phone_booth">Cabine téléphonique</option></select>
+              <select id="rsKind"><option value="desk">Desk</option><option value="room">Salle de réunion</option><option value="phone_booth">Cabine téléphonique</option><option value="parking">Place de parking</option><option value="locker">Casier</option><option value="event_space">Salle d'événement</option></select>
             </div>
           </div>
           <div class="grid2">
             <div><label>Capacité</label><input id="rsCap" type="number" value="1" min="1" /></div>
-            <div></div>
+            <div><label>Crédits/heure (0 = standard)</label><input id="rsCredits" type="number" value="0" min="0" /></div>
           </div>
           <button class="btn-primary" onclick="createResource()">Ajouter</button>
           <div id="rsMsg" class="msg"></div>
@@ -366,7 +366,8 @@ async function createResource() {
   const { error } = await sb.from("resources").insert({
     space_id: spaceId, name,
     kind: document.getElementById("rsKind").value,
-    capacity: parseInt(document.getElementById("rsCap").value) || 1
+    capacity: parseInt(document.getElementById("rsCap").value) || 1,
+    credits_per_hour: parseInt(document.getElementById("rsCredits").value) || 0
   });
   if (error) return showMsg("rsMsg", error.message, true);
   showMsg("rsMsg", "Ressource ajoutée ✓", false);
@@ -375,12 +376,13 @@ async function createResource() {
 }
 
 async function loadResources() {
-  const { data } = await sb.from("resources").select("id, name, kind, capacity").eq("space_id", spaceId).order("name");
+  const { data } = await sb.from("resources").select("id, name, kind, capacity, credits_per_hour").eq("space_id", spaceId).order("name");
+  const kindLabel = { desk: "Desk", room: "Salle de réunion", phone_booth: "Cabine téléphonique", parking: "Place de parking", locker: "Casier", event_space: "Salle d'événement" };
+  const kindShort = { desk: "desk", room: "salle", phone_booth: "cabine", parking: "parking", locker: "casier", event_space: "événement" };
   const sel = document.getElementById("bkResource");
-  sel.innerHTML = (data || []).map(r => `<option value="${r.id}">${r.name} (${r.kind === "room" ? "salle" : r.kind === "desk" ? "desk" : "cabine"}, ${r.capacity}p)</option>`).join("");
-  const kindLabel = { desk: "Desk", room: "Salle de réunion", phone_booth: "Cabine téléphonique" };
+  sel.innerHTML = (data || []).map(r => `<option value="${r.id}">${r.name} (${kindShort[r.kind] || r.kind}, ${r.capacity}p)</option>`).join("");
   document.getElementById("resourceList").innerHTML = (data || []).map(r => `
-    <div class="row"><div><b>${r.name}</b><br/><span class="muted">${kindLabel[r.kind]} · ${r.capacity} personne(s)</span></div></div>`).join("")
+    <div class="row"><div><b>${r.name}</b><br/><span class="muted">${kindLabel[r.kind] || r.kind} · ${r.capacity} personne(s)${(r.credits_per_hour || 0) > 0 ? " · " + r.credits_per_hour + " crédit(s)/h" : ""}</span></div></div>`).join("")
     || '<div class="empty">Aucune ressource.</div>';
 }
 
