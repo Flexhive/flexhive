@@ -34,6 +34,33 @@
   .hero .note { font-size:13px; color:var(--muted); margin-top:14px; }
   @media (max-width:640px){ .hero h1 { font-size:27px; } }
 
+  /* Maquette produit */
+  .mockups { display:flex; gap:24px; justify-content:center; align-items:flex-end; margin-top:44px; flex-wrap:wrap; }
+  .browser { width:min(520px, 100%); background:var(--card); border:1px solid var(--line); border-radius:16px; box-shadow:0 20px 50px rgba(41,32,24,0.14); overflow:hidden; }
+  .browser .bar { display:flex; align-items:center; gap:6px; padding:10px 14px; border-bottom:1px solid var(--line); background:var(--soft); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--line); }
+  .dot.r { background:#fca5a5; } .dot.y { background:#fcd34d; } .dot.g { background:#86efac; }
+  .url { flex:1; text-align:center; font-size:11px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:6px; padding:3px 8px; }
+  .browser .in { padding:14px; }
+  .m-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+  .m-stat { background:var(--soft); border:1px solid var(--line); border-radius:8px; text-align:center; padding:8px 4px; }
+  .m-stat b { display:block; font-size:15px; }
+  .m-stat span { font-size:9px; color:var(--muted); }
+  .m-card { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  .m-card .t { font-size:11px; font-weight:700; margin-bottom:6px; }
+  .m-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px dashed var(--line); font-size:11px; }
+  .m-row:last-child { border-bottom:none; }
+  .m-badge { font-size:9px; background:#ecfdf5; color:#059669; border-radius:999px; padding:2px 8px; font-weight:700; }
+  .m-btn { display:block; text-align:center; background:var(--brand); color:#fff; font-size:12px; font-weight:600; border-radius:8px; padding:8px; }
+  .phone { width:230px; background:var(--card); border:1px solid var(--line); border-radius:22px; box-shadow:0 20px 50px rgba(41,32,24,0.14); overflow:hidden; }
+  .phone .notch { height:20px; background:var(--soft); border-bottom:1px solid var(--line); }
+  .phone .in { padding:12px; }
+  .phone .h { font-size:12px; font-weight:800; margin-bottom:8px; }
+  .phone .hello { font-size:14px; font-weight:700; }
+  .phone .sub { font-size:10px; color:var(--muted); margin-bottom:10px; }
+  .phone .m-card { background:var(--brand-soft); border-color:var(--line); }
+  @media (max-width:640px){ .phone { display:none; } }
+
   /* Sections */
   section { padding:48px 0; }
   h2 { font-size:26px; text-align:center; margin-bottom:8px; }
@@ -107,6 +134,41 @@
     <a class="btn btn-ghost btn-lg" href="#tarifs">Voir les tarifs</a>
   </div>
   <p class="note">Créez votre espace en 2 minutes. Aucune carte bancaire requise pour tester.</p>
+
+  <div class="mockups" aria-hidden="true">
+    <div class="browser">
+      <div class="bar">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="url">flexhive.io</span>
+      </div>
+      <div class="in">
+        <div class="m-stats">
+          <div class="m-stat"><b>12</b><span>réservations aujourd'hui</span></div>
+          <div class="m-stat"><b>34</b><span>membres actifs</span></div>
+          <div class="m-stat"><b>7</b><span>ressources</span></div>
+        </div>
+        <div class="m-card">
+          <div class="t">📅 Réservations à venir</div>
+          <div class="m-row"><span>🪑 Desk 2 · Marie · 13 déc. 9h–17h</span><span class="m-badge">confirmé</span></div>
+          <div class="m-row"><span>🤝 Salle A · Lucas · 14 déc. 14h–16h</span><span class="m-badge">confirmé</span></div>
+        </div>
+        <div class="m-btn">Nouvelle réservation</div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="in">
+        <div class="h">🐝 Mon Espace</div>
+        <div class="hello">Bonjour Marie 👋</div>
+        <div class="sub">Votre espace : Mon Espace Coworking</div>
+        <div class="m-card">
+          <div class="t" style="margin-bottom:2px;">Ma formule</div>
+          <span style="font-size:11px; font-weight:700;">Hot Desk 10 jours</span>
+        </div>
+        <div class="m-btn">Réserver un desk</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <section class="wrap" id="fonctionnalites">
