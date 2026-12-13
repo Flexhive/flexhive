@@ -161,7 +161,7 @@ export default async function handler(req) {
   } catch (e) {
     result = { received: true, handled: false, error: String(e) };
   }
-  return new Response(JSON.stringify(result),
+  return new Response(JSON.stringify(result), {
     status: 200,
     headers: { 'content-type': 'application/json' }
   });
