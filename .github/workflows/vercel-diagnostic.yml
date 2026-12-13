@@ -16,7 +16,7 @@ jobs:
         run: |
           {
             echo "=== DERNIERS DEPLOIEMENTS VERCEL ==="
-            curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=5" | jq '[.deployments[]? | {state: .state, ready: .ready, created: .createdAt, sha: (.meta.githubCommitSha // .meta.gitlabCommitSha // null), url: .url}]'
-          } > /tmp.deploys.log 2>/dev/null || { } > /tmp/deploys.log
+            curl -s -m 20 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=5" | jq '[.deployments[]? | {state: .state, ready: .ready, created: .createdAt, sha: (.meta.githubCommitSha // null), url: .url}]'
+          } > /tmp/deploys.log 2>&1 || true
           BODY=$(jq -Rs '{body: .}' /tmp/deploys.log 2>/dev/null || echo '{"body":"deploys indisponibles"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
