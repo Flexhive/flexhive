@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Flexhive Portail Membre v2.5 -->
+<!-- Flexhive Portail Membre v2.6 -->
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
@@ -140,6 +140,7 @@
       </div>
       <div class="card">
         <h2>Nouvelle réservation</h2>
+        <p class="muted" id="bkCredits" style="margin:0 0 6px;"></p>
         <label>Date</label><input id="bkDate" type="date" />
         <label>Ressource</label><select id="bkResource"></select>
         <div class="grid2">
@@ -384,6 +385,16 @@ async function loadPlan() {
   } else {
     document.getElementById("planName").textContent = "À définir";
     document.getElementById("planDesc").textContent = "Votre espace vous attribuera bientôt une formule.";
+  }
+  const bkEl = document.getElementById("bkCredits");
+  if (bkEl) {
+    if (plan && plan.booking_credits !== 0 && typeof me.credits_remaining === "number") {
+      bkEl.textContent = "Crédits restants : " + me.credits_remaining + " — 1 crédit utilisé par réservation.";
+    } else if (plan && plan.booking_credits === 0) {
+      bkEl.textContent = "Formule illimitée : réservez autant que vous voulez.";
+    } else {
+      bkEl.textContent = "";
+    }
   }
 }
 
