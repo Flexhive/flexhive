@@ -1,12 +1,10 @@
 // Flexhive — Webhook Stripe : paiement → attribution automatique de la formule
-// v1.4 — identification de la formule via le lien de paiement + mode diagnostic GET
+// v1.5 — identification de la formule via le lien de paiement ou les métadonnées de session
 // Déployé automatiquement par Vercel comme fonction serverless (edge).
 // Variables d'environnement requises (Vercel → Settings → Environment Variables) :
 //   - STRIPE_WEBHOOK_SECRET      : secret du webhook (dashboard Stripe → Développeurs → Webhooks)
 //   - SUPABASE_SERVICE_ROLE_KEY  : clé service_role (Supabase → Settings → API)
-// Diagnostic temporaire (à retirer avant le mode live) :
-//   GET /api/stripe-webhook?debug=1                     → état des variables
-//   GET /api/stripe-webhook?debug=1&plan=X&email=Y       → rejoue l'attribution en direct
+// Note : le rôle service_role doit avoir GRANT SELECT ON plans et GRANT SELECT, UPDATE ON members.
 
 export const config = { runtime: 'edge' };
 
@@ -74,39 +72,7 @@ async function handleCheckout(session, serviceKey) {
   return { ok: patchRes.ok, patch_http: patchRes.status, email: email, formule: planName, patch_reponse: patchText.slice(0, 200) };
 }
 
-function debugInfo() {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  return {
-    webhook_secret: secret ? (secret.length + ' caracteres') : 'ABSENT',
-    service_key: serviceKey ? (serviceKey.length + ' caracteres, prefixe ' + serviceKey.slice(0, 3)) : 'ABSENT'
-  };
-}
-
 export default async function handler(req) {
-  const url = new URL(req.url);
-
-  // Mode diagnostic (temporaire) : GET ?debug=1
-  if (req.method === 'GET') {
-    if (url.searchParams.get('debug') !== '1') {
-      return new Response('Method not allowed', { status: 405 });
-    }
-    const info = debugInfo();
-    const plan = url.searchParams.get('plan');
-    const email = url.searchParams.get('email');
-    if (plan && email) {
-      try {
-        info.attribution = await handleCheckout(
-          { metadata: { plan_name: plan }, payment_link: null, customer_details: { email: email }, customer_email: null },
-          process.env.SUPABASE_SERVICE_ROLE_KEY
-        );
-      } catch (e) {
-        info.attribution = { erreur: String(e) };
-      }
-    }
-    return new Response(JSON.stringify(info), { status: 200, headers: { 'content-type': 'application/json' } });
-  }
-
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
   const raw = await req.text();
