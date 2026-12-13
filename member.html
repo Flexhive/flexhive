@@ -361,7 +361,7 @@ async function loadPlan() {
     document.getElementById("planName").textContent = plan.name;
     document.getElementById("planDesc").textContent =
       (plan.price_cents / 100).toFixed(2) + " € / " + (plan.interval === "month" ? "mois" : plan.interval === "day" ? "jour" : plan.interval) +
-      (plan.booking_credits === 0 ? " · illimité" : " · " + plan.booking_credits + " crédits") +
+      (plan.booking_credits === 0 ? " · illimité" : " · " + plan.booking_credits + " crédit" + (plan.booking_credits > 1 ? "s" : "")) +
       (plan.booking_credits !== 0 && typeof me.credits_remaining === "number" ? " · " + me.credits_remaining + " restant" + (me.credits_remaining > 1 ? "s" : "") : "");
   } else {
     document.getElementById("planName").textContent = "À définir";
