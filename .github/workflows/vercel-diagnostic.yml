@@ -9,18 +9,17 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Add credits_remaining column to members
+      - name: Check deployments and members credits
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== MIGRATION: compteur de credits ==="
-            psql "$SUPABASE_DB_URL" -c "alter table public.members add column if not exists credits_remaining integer not null default 0;" 2>&1
-            echo "--- rattrapage: 4 passes Day Pass payes en test aujourd'hui ---"
-            psql "$SUPABASE_DB_URL" -c "update public.members set credits_remaining = 4 where email ilike 'flexhive-cowork.diving479%';" 2>&1
-            echo "--- verification ---"
+            echo "=== VERCEL: derniers deploiements ==="
+            curl -s -m 30 -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_IFSM0hom2Hv5ecQ4VcQOK2uDQ5xn&limit=5" | jq -r '.deployments[] | [.createdAt, .state, (.meta.githubCommitMessage // "-")] | @tsv' 2>&1
+            echo "=== SUPABASE: membres (formule + credits) ==="
             psql "$SUPABASE_DB_URL" -c "select email, plan_id, credits_remaining, status from members order by email;" 2>&1
-          } > /tmp/migration.log || true
-          BODY=$(jq -Rs '{body: .}' /tmp/migration.log 2>/dev/null || echo '{"body":"migration log indisponible"}')
+          } > /tmp/diagnostic.log || true
+          BODY=$(jq -Rs '{body: .}' /tmp/diagnostic.log 2>/dev/null || echo '{"body":"diagnostic log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
