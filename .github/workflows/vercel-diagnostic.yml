@@ -9,29 +9,16 @@ jobs:
   diagnose:
     runs-on: ubuntu-latest
     steps:
-      - name: Fix service_role grants on plans and members
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          {
-            echo "=== CORRECTION DES DROITS service_role ==="
-            psql "$SUPABASE_DB_URL" -c "GRANT SELECT ON public.plans TO service_role;" 2>&1
-            psql "$SUPABASE_DB_URL" -c "GRANT SELECT, UPDATE ON public.members TO service_role;" 2>&1
-            echo "--- verification des privileges ---"
-            psql "$SUPABASE_DB_URL" -c "select grantee, table_name, privilege_type from information_schema.role_table_grants where grantee in ('service_role','anon','authenticated') and table_name in ('plans','members') order by table_name, grantee, privilege_type;" 2>&1
-          } > /tmp/grants.log || true
-          BODY=$(jq -Rs '{body: .}' /tmp/grants.log 2>/dev/null || echo '{"body":"grants log indisponible"}')
-          curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
       - name: Check members table
-        if: always()
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "=== MEMBRES (email, plan_id, status) ==="
-            psql "$SUPABASE_DB_URL" -c "select email, plan_id, status from members order by email;" 2>&1
+            echo "=== STRUCTURE members ==="
+            psql "$SUPABASE_DB_URL" -c "\\d members" 2>&1
+            echo "=== MEMBRES (toutes colonnes) ==="
+            psql "$SUPABASE_DB_URL" -c "select * from members order by email;" 2>&1
           } > /tmp/members.log || true
           BODY=$(jq -Rs '{body: .}' /tmp/members.log 2>/dev/null || echo '{"body":"members log indisponible"}')
           curl -s -m 30 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/Flexhive/flexhive/issues/1/comments -d "$BODY" || true
