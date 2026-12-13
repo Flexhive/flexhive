@@ -100,6 +100,11 @@
         <div class="row"><div><b id="planName">—</b><br/><span class="muted" id="planDesc"></span></div></div>
       </div>
       <div class="card">
+        <h2>Nos formules</h2>
+        <p class="muted" style="margin-bottom:6px;">Choisissez votre formule et payez en ligne en toute sécurité.</p>
+        <div id="planShop"></div>
+      </div>
+      <div class="card">
         <h2>Nouvelle réservation</h2>
         <label>Date</label><input id="bkDate" type="date" />
         <label>Ressource</label><select id="bkResource"></select>
@@ -207,7 +212,25 @@ async function startPortal() {
   document.getElementById("bkDate").min = localISO(now);
   const d = new Date(); d.setDate(d.getDate() + 1);
   document.getElementById("bkDate").value = localISO(d);
-  await Promise.all([loadResources(), loadPlan(), loadBookings(), loadHistory()]);
+  await Promise.all([loadResources(), loadPlan(), loadPlans(), loadBookings(), loadHistory()]);
+}
+
+/* ---------------- FORMULES & PAIEMENT ---------------- */
+async function loadPlans() {
+  const { data } = await sb.from("plans")
+    .select("id, name, price_cents, interval, stripe_link")
+    .eq("space_id", me.space_id).order("price_cents");
+  const el = document.getElementById("planShop");
+  if (!data || data.length === 0) { el.innerHTML = '<div class="empty">Aucune formule disponible pour le moment.</div>'; return; }
+  el.innerHTML = data.map(p => {
+    const price = (p.price_cents / 100).toFixed(0);
+    const period = p.interval === "month" ? "€ / mois" : p.interval === "day" ? "€ / jour" : "€";
+    const mine = me.plan_id === p.id ? ' <span class="badge">Ma formule</span>' : "";
+    const btn = p.stripe_link
+      ? `<a class="btn-primary" style="display:block; text-align:center; text-decoration:none; padding:10px 18px; width:auto; margin-top:0;" href="${p.stripe_link}?prefilled_email=${encodeURIComponent(me.email)}" target="_blank" rel="noopener">Choisir · ${price} ${period}</a>`
+      : `<span class="muted">${price} ${period}</span>`;
+    return `<div class="row"><div><b>${p.name}</b>${mine}<br/><span class="muted">${price} ${period}</span></div>${btn}</div>`;
+  }).join("");
 }
 
 /* ---------------- RÉSERVATIONS ---------------- */
